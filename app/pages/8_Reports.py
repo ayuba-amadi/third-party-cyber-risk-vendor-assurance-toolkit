@@ -75,7 +75,20 @@ if key in ws.reports:
             ("html", "text/html", "Download HTML", f"{slug}.html"),
             ("package", "application/zip", "Download complete package", f"{package}-package.zip"),
         )
+        # Use one Streamlit column per format so the controls remain a single
+        # horizontal row on desktop.  A normal container renders elements in a
+        # vertical block; columns are required here to make the intended flat
+        # download toolbar explicit and reliable across Streamlit versions.
         with st.container(key="report-download-row"):
-            for extension, mime, label_text, filename in downloads:
+            columns = st.columns(len(downloads), gap="small")
+            for column, (extension, mime, label_text, filename) in zip(columns, downloads):
                 payload = export_package(ws, {slug: formats}) if extension == "package" else formats[extension]
-                st.download_button(label_text, payload, filename, mime, key=f"complete_{extension}_{slug}", width="content")
+                with column:
+                    st.download_button(
+                        label_text,
+                        payload,
+                        filename,
+                        mime,
+                        key=f"complete_{extension}_{slug}",
+                        width="stretch",
+                    )
