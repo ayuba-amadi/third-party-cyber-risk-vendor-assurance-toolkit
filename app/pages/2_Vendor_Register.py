@@ -9,6 +9,7 @@ from src.criticality import FACTORS
 from src.schema import PHASE2_SCHEMAS
 
 ws = start("Vendor register", "Search and filter the fictional supplier list. Select a vendor to review records or edit its details in this session.")
+st.caption("Find a supplier, review its current status, then use the entry panel only when you need to add or edit fictional data.")
 search_col, category_col, criticality_col, status_col = st.columns((2, 1, 1, 1))
 with search_col: search = st.text_input("Search vendors", placeholder="Vendor ID or name").strip().casefold()
 all_vendors = [dict(row, criticality=ws.criticality_preview(row).final_band) for row in ws.rows("vendor")]
@@ -42,51 +43,58 @@ if selected:
         show_criticality(current_criticality)
     download_csv(ws, "vendor", [selected], "Download vendor record", "selected_vendor_export")
 
-st.subheader("Vendor details")
-st.caption("Add a fictional supplier, import one complete vendor row, or edit the selected record. Changes stay in this session until downloaded.")
-modes = ["Add vendor", "Import one CSV record"] + (["Edit selected vendor"] if selected else [])
-mode = st.radio("Record entry", modes)
-schema = PHASE2_SCHEMAS["vendor"]
-replace = mode == "Edit selected vendor"
-base = selected if replace else {"assessment_status": "Not started", "material_change_flag": "No"}
-generation = st.session_state.get("vendor_form_generation", 0)
-prefix = f"vendor_form_{mode}_{vid if replace else ''}_{generation}"
-record = {}
-if mode == "Import one CSV record":
-    file = st.file_uploader("Fictional vendor CSV", type="csv", key=prefix)
-    if file:
-        try:
-            reader = csv.DictReader(StringIO(file.getvalue().decode("utf-8-sig")), strict=True)
-            rows = list(reader)
-            if len(rows) != 1 or None in rows[0] or None in rows[0].values():
-                raise ValueError("The CSV must contain exactly one complete vendor row.")
-            if (set(reader.fieldnames or []) - set(schema.columns) or
-                    len(reader.fieldnames or []) != len(set(reader.fieldnames or []))):
-                raise ValueError("Use the vendor CSV headers. Unknown or repeated headers were found.")
-            record = {field: rows[0].get(field, "").strip() for field in schema.columns}
-        except (UnicodeError, csv.Error, ValueError) as exc:
-            st.error(str(exc))
-else:
-    for field in schema.columns:
-        if field == "current_assessment_id" or (replace and field == "vendor_id"):
-            record[field] = base.get(field, "")
-            continue
-        title = label(field) + " *"
-        options = ALLOWED_VALUES.get(("vendor", field))
-        value = base.get(field, "")
-        if options:
-            record[field] = st.selectbox(title, ("", *options),
-                index=options.index(value) + 1 if value in options else 0, key=f"{prefix}_{field}")
-        else:
-            record[field] = st.text_input(title, value, key=f"{prefix}_{field}",
-                help="Enter YYYY-MM-DD." if field == "next_review_date" else None).strip()
+def render_vendor_entry():
+    st.caption("Enter fictional data only. Complete all required fields, validate the record and calculate criticality before saving it to this session.")
+    st.markdown("**Identity and risk factors**")
+    modes = ["Add vendor", "Import one CSV record"] + (["Edit selected vendor"] if selected else [])
+    mode = st.radio("Record entry", modes)
+    schema = PHASE2_SCHEMAS["vendor"]
+    replace = mode == "Edit selected vendor"
+    base = selected if replace else {"assessment_status": "Not started", "material_change_flag": "No"}
+    generation = st.session_state.get("vendor_form_generation", 0)
+    prefix = f"vendor_form_{mode}_{vid if replace else ''}_{generation}"
+    record = {}
+    if mode == "Import one CSV record":
+        file = st.file_uploader("Fictional vendor CSV", type="csv", key=prefix)
+        if file:
+            try:
+                reader = csv.DictReader(StringIO(file.getvalue().decode("utf-8-sig")), strict=True)
+                rows = list(reader)
+                if len(rows) != 1 or None in rows[0] or None in rows[0].values():
+                    raise ValueError("The CSV must contain exactly one complete vendor row.")
+                if (set(reader.fieldnames or []) - set(schema.columns) or
+                        len(reader.fieldnames or []) != len(set(reader.fieldnames or []))):
+                    raise ValueError("Use the vendor CSV headers. Unknown or repeated headers were found.")
+                record = {field: rows[0].get(field, "").strip() for field in schema.columns}
+            except (UnicodeError, csv.Error, ValueError) as exc:
+                st.error(str(exc))
+    else:
+        for field in schema.columns:
+            if field == "current_assessment_id" or (replace and field == "vendor_id"):
+                record[field] = base.get(field, "")
+                continue
+            title = label(field) + " *"
+            options = ALLOWED_VALUES.get(("vendor", field))
+            value = base.get(field, "")
+            if options:
+                record[field] = st.selectbox(title, ("", *options),
+                    index=options.index(value) + 1 if value in options else 0, key=f"{prefix}_{field}")
+            else:
+                record[field] = st.text_input(title, value, key=f"{prefix}_{field}",
+                    help="Enter YYYY-MM-DD." if field == "next_review_date" else None).strip()
 
-if st.button("Clear form"):
-    st.session_state.vendor_form_generation = generation + 1
-    st.rerun()
-validate = st.button("Validate vendor", disabled=not record)
-calculate = st.button("Calculate criticality", disabled=not record)
-submit = st.button("Save vendor to session", disabled=not record)
+    st.markdown("**Review status and validation**")
+    if st.button("Clear form"):
+        st.session_state.vendor_form_generation = generation + 1
+        st.rerun()
+    validate = st.button("Validate vendor", disabled=not record)
+    calculate = st.button("Calculate criticality", disabled=not record)
+    submit = st.button("Save vendor to session", disabled=not record)
+    return record, replace, selected, validate, calculate, submit
+
+
+with st.expander("Add or edit a fictional vendor", expanded=True):
+    record, replace, selected, validate, calculate, submit = render_vendor_entry()
 if validate or calculate or submit:
     candidate = ws.vendor_candidate(record, replace=replace)
     issues = ws.check(candidate)

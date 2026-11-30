@@ -27,10 +27,11 @@ with st.container(key="remediation-overview"):
             st.metric(title, value)
             status = badge_html(badge) if badge else ""
             st.html(f'<div class="remediation-metric-status">{status}</div>')
-records = filters(records, ("vendor_id", "severity", "finding_status", "action_status", "overdue",
-                            "assessment_id", "responsible_party"), "remediation",
-                  {"vendor_id": lambda vid: vendor_label(ws, vid),
-                   "assessment_id": lambda aid: assessment_label(assessments[aid])})
+with st.expander("Filters", expanded=True):
+    records = filters(records, ("vendor_id", "severity", "finding_status", "action_status", "overdue",
+                                "assessment_id", "responsible_party"), "remediation",
+                      {"vendor_id": lambda vid: vendor_label(ws, vid),
+                       "assessment_id": lambda aid: assessment_label(assessments[aid])})
 view = st.radio("Show records", ("All findings and actions", "Open findings", "Overdue actions",
                                 "Actions due soon", "Closed actions", "Unresolved conditions"))
 if view == "Unresolved conditions":
@@ -58,7 +59,9 @@ show_rows([dict(vendor=vendor_label(ws, row["vendor_id"]),
                 **{field: row[field] for field in ("finding_id", "assessment_id", "severity", "description",
                    "finding_status", "action_id", "action_text", "responsible_party", "due_date", "action_status",
                    "closed_date")}, overdue="Overdue" if row["action_overdue"] else "No")
-           for row in records], name="Findings and corrective actions")
+           for row in records], columns=("vendor", "finding_id", "severity", "description", "action_id",
+                                         "responsible_party", "due_date", "action_status", "overdue"),
+           name="Findings and corrective actions")
 finding_ids = {row["finding_id"] for row in records}
 action_ids = {row["action_id"] for row in records if row["action_id"]}
 findings = {row["finding_id"]: row for row in ws.rows("finding") if row["finding_id"] in finding_ids}

@@ -12,15 +12,15 @@ except ValueError as exc:
     st.error(str(exc))
     st.stop()
 
-st.info("The previous assessment has been preserved. A reassessment creates a new version and never overwrites historical records.")
+st.info("The previous assessment has been preserved. A reassessment creates a new version. It does not overwrite the previous assessment.")
 st.subheader("Assessment version comparison")
 if len(history["versions"]) > 1:
     previous, current = history["versions"][-2], history["versions"][-1]
-    st.subheader("Change since previous assessment")
+    st.subheader("Current assessment | Previous assessment")
     change_cols = st.columns(3)
-    change_cols[0].metric("Criticality change", f"{previous['criticality_band']} → {current['criticality_band']}")
-    change_cols[1].metric("Risk change", f"{previous['risk_percent']}% → {current['risk_percent']}%")
-    change_cols[2].metric("Version", f"{previous['version_no']} → {current['version_no']}")
+    change_cols[0].metric("Criticality", f"{current['criticality_band']} · previous {previous['criticality_band']}")
+    change_cols[1].metric("Risk rating", f"{current['risk_percent']}% · previous {previous['risk_percent']}%")
+    change_cols[2].metric("Version", f"{current['version_no']} · previous {previous['version_no']}")
 show_rows([{field: row[field] for field in ("selection", "assessment_id", "version_no", "assessment_date",
            "criticality_score", "criticality_band", "risk_percent", "completeness", "decision_status", "decision_id")}
            | {"risk_rating": ws.operations[3][row["assessment_id"]][0]["final_rating"]}
@@ -28,7 +28,7 @@ show_rows([{field: row[field] for field in ("selection", "assessment_id", "versi
 eligibility = ws.decision_errors.get(history["current_assessment_id"])
 if eligibility:
     st.warning(f"The current recorded decision requires review. {eligibility}")
-with st.expander("Criticality factors and evidence differences", expanded=True):
+with st.expander("Technical factor traces and evidence differences", expanded=False):
     bank = {row["question_id"]: row["question_text"] for row in ws.rows("question")}
     for version in history["versions"]:
         st.write(f"**{version['selection']} · {version['assessment_id']} · Version {version['version_no']}**")

@@ -27,7 +27,7 @@ bank = {row["question_id"]: row for row in ws.rows("question")}
 evidence = {row["question_id"]: row for row in ws.rows("evidence_item") if row["assessment_id"] == aid}
 responses = {row["question_id"]: row for row in ws.rows("response") if row["assessment_id"] == aid}
 statuses = ALLOWED_VALUES[("evidence_item", "status")]
-st.caption("Evidence status legend")
+st.caption("Evidence status legend · compare the supplier claim with reviewer verification before saving.")
 legend = st.columns(5)
 for col, status_label in zip(legend, ("Missing", "Received", "Accepted", "Rejected", "Expired")):
     with col:
@@ -59,7 +59,8 @@ for qid in choices:
            ("received_date", "expiry_date", "reviewer_role", "reference_path")},
     ))
 st.subheader("Evidence records")
-show_rows(summary, name="Evidence records")
+show_rows(summary, columns=("question", "evidence_id", "status", "effective_status", "review_date",
+                            "expiry_date", "rejection_reason"), name="Evidence records")
 download_csv(ws, "evidence_item", list(evidence.values()), "Download updated evidence records")
 download_csv(ws, "reviewer_audit_entry", [row for row in audit_rows if row["record_id"] in
              {item["evidence_id"] for item in evidence.values()}], "Download evidence audit records")
@@ -69,8 +70,11 @@ if not choices:
 qid = st.selectbox("Evidence question", choices, format_func=lambda value: question_label(bank[value]))
 question, old, response = bank[qid], evidence.get(qid, {}), responses[qid]
 score = scores[qid]
-st.write(f"Evidence required · {question['evidence_description']}")
-st.write(f"Acceptance criteria · {question['acceptance_criteria']}")
+with st.container(border=True):
+    st.markdown("**Required evidence**")
+    st.write(question["evidence_description"])
+    st.markdown("**Acceptance criteria**")
+    st.write(question["acceptance_criteria"])
 st.subheader("Claim and reviewer assessment")
 claim_col, review_col = st.columns(2)
 with claim_col:
@@ -93,9 +97,7 @@ if historical:
 
 with st.form(f"evidence_{aid}_{qid}"):
     status = st.selectbox("Recorded evidence status", statuses, index=statuses.index(old.get("status", "Missing")))
-    st.caption("Received, accepted, rejected and expired evidence require a received date and reference. "
-               "Accepted or expired evidence also requires reviewer details, a covered period end and expiry date. "
-               "Rejected evidence requires a reviewer and rejection reason.")
+    st.caption("Complete only the fields required for the selected evidence status. Audit metadata is retained in the downloaded record.")
     record = dict(old, status=status, assessment_id=aid, question_id=qid)
     for field in PHASE2_SCHEMAS["evidence_item"].columns[4:]:
         record[field] = st.text_input("Rejection reason or evidence note" if field == "reason" else label(field),

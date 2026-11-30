@@ -26,8 +26,10 @@ def main():
     [data-testid="stSidebarNavItems"] > :first-child > [data-testid="stNavSectionHeader"] p {
       color:#123B5D; font-size:1.05rem; font-weight:700;
     }
-    h1 { color:#123B5D; margin:.15rem 0 .25rem; }
-    h2, h3 { color:#17324D; }
+    h1 { color:#123B5D; margin:.15rem 0 .3rem; font-size:clamp(2rem, 3vw, 2.4rem); }
+    h2 { color:#17324D; font-size:1.5rem; margin:1rem 0 .25rem; }
+    h3 { color:#17324D; font-size:1.12rem; margin:.8rem 0 .2rem; }
+    p, .stMarkdown, .stCaption { color:#1F2937; }
     [data-testid="stMetric"] {
       background:#FFFFFF; border:1px solid #D1D5DB; border-radius:10px;
       padding:.75rem .9rem; box-shadow:0 1px 2px rgb(15 23 42 / 4%);
@@ -37,16 +39,13 @@ def main():
       background:transparent; border:0; padding:0; box-shadow:none;
     }
     .remediation-metric-status { min-height:2rem; }
-    .project-title {
-      width:100%; font-size:clamp(1.6rem, 3.4vw, 2.7rem); line-height:1.15; padding:0;
-      text-align:justify; text-justify:inter-word;
-    }
+    .project-kicker { color:#64748B; font-size:.82rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:0; }
     .project-subtitle {
-      color:#374151; padding:.4rem 0 .8rem; margin:0; border-bottom:1px solid #CBD5E1;
+      color:#374151; padding:.25rem 0 .55rem; margin:0; border-bottom:1px solid #CBD5E1;
     }
     .workflow-header {
       width:100%; box-sizing:border-box; overflow-x:auto; overscroll-behavior-inline:contain;
-      margin:.9rem 0 .45rem; padding:.75rem; border:1px solid #CBD5E1; border-radius:8px;
+      margin:.65rem 0 .35rem; padding:.55rem; border:1px solid #CBD5E1; border-radius:8px;
       background:#EFF6FF;
     }
     .workflow-steps {
@@ -55,8 +54,8 @@ def main():
     }
     .workflow-step {
       display:flex; align-items:center; gap:.35rem; flex:1 0 auto; justify-content:center;
-      min-height:2.5rem; padding:.45rem .6rem; border:1px solid #94A3B8; border-radius:6px;
-      background:#FFF; color:#1F2937; font-size:.95rem; line-height:1.25; white-space:nowrap;
+      min-height:2.15rem; padding:.35rem .5rem; border:1px solid #94A3B8; border-radius:6px;
+      background:#FFF; color:#1F2937; font-size:.9rem; line-height:1.2; white-space:nowrap;
     }
     .workflow-step-current { border:2px solid #123B5D; background:#DBEAFE; font-weight:700; }
     .workflow-step-number {
@@ -64,7 +63,18 @@ def main():
       border:1px solid #64748B; border-radius:50%; background:#F8FAFC; font-size:.82rem; font-weight:700;
     }
     .workflow-arrow { flex:0 0 auto; color:#123B5D; font-size:1.35rem; line-height:1; }
-    .workflow-guidance { margin:.45rem 0 1rem; color:#374151; font-size:.95rem; }
+    .workflow-guidance { margin:.35rem 0 .65rem; color:#374151; font-size:.9rem; }
+    .section-heading { border-bottom:1px solid #CBD5E1; margin-top:.75rem; }
+    .section-heading h2 { margin-bottom:.2rem; }
+    .summary-card { min-height:4.8rem; padding:.7rem .8rem; border:1px solid #D1D5DB; border-radius:8px; background:#FFF; box-sizing:border-box; }
+    .summary-card-label { color:#475569; font-size:.82rem; font-weight:600; }
+    .summary-card-value { color:#123B5D; font-size:1.65rem; font-weight:700; margin-top:.25rem; }
+    .summary-card-critical { border-left:4px solid #B91C1C; }
+    .summary-card-high { border-left:4px solid #C2410C; }
+    .summary-card-medium { border-left:4px solid #A16207; }
+    .summary-card-low { border-left:4px solid #15803D; }
+    .summary-card-info { border-left:4px solid #1D4ED8; }
+    [data-testid="stForm"] { border:1px solid #D1D5DB; border-radius:8px; padding:1rem; background:#FFFFFF; }
     [data-testid="stExpander"] { border-color:#D1D5DB; border-radius:8px; background:#FFFFFF; }
     .status-badge {
       display:inline-flex; align-items:center; min-height:1.5rem; margin:.12rem .15rem .35rem 0;
@@ -78,7 +88,9 @@ def main():
     }
     @media (max-width: 800px) {
       [data-testid="stMainBlockContainer"] { padding: .75rem .85rem 1.5rem; }
-      h1 { font-size:1.7rem; }
+      h1 { font-size:1.9rem; }
+      .workflow-step { font-size:.9rem; }
+      .summary-card { min-height:4.4rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; }

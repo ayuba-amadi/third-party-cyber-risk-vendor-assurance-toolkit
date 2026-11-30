@@ -26,7 +26,7 @@ assessment = assessments[aid]
 result, questions, domains = risks[aid]
 bank = {row["question_id"]: row for row in ws.rows("question")}
 st.subheader(assessment_label(assessment))
-st.write(f"Assessor role · {assessment['assessor_role']}")
+st.caption(f"Assessor role · {assessment['assessor_role']}")
 with st.expander("Why this criticality?"):
     show_criticality(criticality[aid])
 
@@ -52,7 +52,7 @@ if missing:
     with st.expander(f"Questions needing completion or review · {len(missing)}"):
         for row in missing:
             st.write(f"{question_label(bank[row['question_id']])} · {row['calculation_reason']}")
-with st.expander("Why this assessment result?", expanded=True):
+with st.expander("Why this assessment result?", expanded=False):
     for reason in result["calculation_trace"]:
         st.write(reason)
     flagged = [dict(question_id=row["question_id"], question=bank[row["question_id"]]["question_text"],
@@ -60,6 +60,7 @@ with st.expander("Why this assessment result?", expanded=True):
     if flagged:
         show_rows(flagged, name="Flagged question results")
 st.subheader("Completeness by domain")
+st.caption("Use the domain filter below to focus on one area. Technical scoring details remain available in the expanders.")
 domain_rows = []
 for row in domains:
     domain_name = bank[f"{row['domain']}-01"]["domain"]

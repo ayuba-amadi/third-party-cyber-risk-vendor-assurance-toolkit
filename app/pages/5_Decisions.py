@@ -19,13 +19,14 @@ vendors, assessments, _, risks, decisions, actions = ws.operations
 assessment = assessments[aid]
 result, scores, _ = risks[aid]
 bank = {row["question_id"]: row for row in ws.rows("question")}
-st.subheader("Assessment summary")
+st.subheader("Assessment result")
 if result["final_rating"] in ("Critical", "High", "Medium", "Low"):
     severity_badge(result["final_rating"])
 status_badge("Incomplete" if result["completeness"] == "Incomplete" else "Valid")
 st.write(f"{assessment_label(assessment)} · Rating **{result['final_rating']}** · Completeness **{result['completeness']}**")
-for reason in result["calculation_trace"]:
-    st.write(reason)
+with st.expander("Why this result?", expanded=False):
+    for reason in result["calculation_trace"]:
+        st.write(reason)
 for score in scores:
     if score["flags"]:
         st.warning(f"{question_label(bank[score['question_id']])} · {', '.join(score['flags']).title()}")
@@ -35,7 +36,7 @@ if result["confirmed_critical_failures"]:
     st.warning("There is a confirmed critical failure. Ordinary approval is prohibited.")
 
 st.subheader("Authorised human decision")
-st.caption("A person with the required authority must review, enter and confirm the decision. No decision is made automatically.")
+st.caption("Review the calculated result, enter the authorised human decision and confirm it explicitly. The system never approves a supplier automatically.")
 records = [row for row in ws.rows("decision") if assessments[row["assessment_id"]]["vendor_id"] == vid]
 recorded = next((row for row in records if row["assessment_id"] == aid), {})
 outcome_label = recorded.get("outcome", "Awaiting decision")
@@ -80,11 +81,13 @@ with st.form(f"decision_{aid}"):
     record = dict(assessment_id=aid, calculated_rating=result["final_rating"], outcome=outcome,
                   decision_maker_role=role)
     record["justification"] = st.text_area("Justification *").strip()
-    for field in ("decision_date", "expiry_date", "review_date", "condition_deadline"):
+    for field in ("decision_date", "expiry_date", "review_date"):
         record[field] = st.text_input(label(field) + (" *" if field != "condition_deadline" else ""),
                                      ws.report_date.isoformat() if field == "decision_date" else "",
                                      help="Use YYYY-MM-DD. The condition deadline is required for conditional approval.").strip()
+    st.caption("Complete the following two fields only when the outcome is Conditionally Approved.")
     record["conditions"] = st.text_area("Conditions", help="Required for conditional approval.").strip()
+    record["condition_deadline"] = st.text_input("Condition deadline", help="Use YYYY-MM-DD.").strip()
     selected_actions = st.multiselect("Linked corrective actions", list(action_labels),
                                       format_func=lambda key: f"{key} · {action_labels[key]}")
     preview = st.form_submit_button("Review decision summary")

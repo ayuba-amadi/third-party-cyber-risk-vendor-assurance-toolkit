@@ -21,24 +21,6 @@ def named(rows):
     return [dict(row, vendor=vendor_label(ws, row["vendor_id"])) for row in rows]
 
 
-def measure(title, rows, id_field=None):
-    ids = list(dict.fromkeys(row[id_field] for row in rows)) if id_field else []
-    count = len(ids) if id_field else len(rows)
-    with st.expander(f"{title} · {count}"):
-        if title in ("Critical", "High", "Medium", "Low"):
-            severity_badge(title)
-        elif title in ("Approved", "Conditionally Approved", "Rejected", "Awaiting decision"):
-            decision_badge(title)
-        elif "Overdue" in title:
-            status_badge("Overdue")
-        elif "Expired" in title:
-            status_badge("Expired")
-        st.metric(title, count)
-        if ids:
-            st.write("Source records · " + ", ".join(ids))
-        show_rows(rows)
-
-
 def population(group):
     return named([dict(vendor_id=vid, assessment_id=vendors[vid]["current_assessment_id"],
                        service=vendors[vid]["service_description"])
@@ -46,62 +28,86 @@ def population(group):
                   if group != "Awaiting decision" or vendors[vid]["current_assessment_id"] not in ws.decision_errors])
 
 
-section_header("Portfolio snapshot", "Current counts match the management report for the selected report date.")
+section_header("What requires attention now?", "Current counts use the selected report date and each vendor’s current assessment.")
 criticality_counts = {band: len(groups.get(band, {}).get("vendor_ids", [])) for band in ("Critical", "High", "Medium", "Low")}
 decision_counts = {outcome: len(groups.get(outcome, {}).get("vendor_ids", [])) for outcome in ("Approved", "Conditionally Approved", "Rejected", "Awaiting decision")}
+top_metrics = (
+    ("Current vendors", len(population("Current vendors"))),
+    ("Critical vendors", criticality_counts["Critical"]),
+    ("High vendors", criticality_counts["High"]),
+    ("Overdue actions", sum(bool(a["action_overdue"]) for a in current_actions)),
+    ("Expired approvals", sum(bool(d["expired_approval"]) for d in current_decisions)),
+    ("Confirmed critical failures", len(population("Confirmed critical failure"))),
+)
+for col, (title, value) in zip(st.columns(6), top_metrics):
+    with col:
+        metric_card(title, value)
+st.caption("Use the workflow header to move from an attention item to the relevant review page.")
+st.markdown(f"**Current vendors · {len(population('Current vendors'))}**")
+st.markdown(f"**Expired approvals · {sum(bool(d['expired_approval']) for d in current_decisions)}**")
+
+section_header("Risk distribution", "Criticality is ordered from highest to lowest.")
 for col, band in zip(st.columns(4), ("Critical", "High", "Medium", "Low")):
     with col:
         severity_badge(band)
         metric_card(f"{band} vendors", criticality_counts[band])
-with st.expander("Risk distribution", expanded=True):
+with st.container(border=True):
     chart = alt.Chart(alt.Data(values=[
-        {"Criticality": band, "Current vendors": count} for band, count in criticality_counts.items()
-    ])).mark_bar(color="#C2410C").encode(
+        {"Criticality": band, "Current vendors": criticality_counts[band]} for band in ("Critical", "High", "Medium", "Low")
+    ])).mark_bar().encode(
         x=alt.X("Criticality:N", sort=list(criticality_counts), axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Current vendors:Q", axis=alt.Axis(tickMinStep=1)),
+        color=alt.Color("Criticality:N", scale=alt.Scale(domain=["Critical", "High", "Medium", "Low"],
+                                                         range=["#B91C1C", "#C2410C", "#A16207", "#15803D"]),
+                      legend=None),
         tooltip=["Criticality:N", "Current vendors:Q"],
     )
-    st.altair_chart(chart, width="stretch")
+    st.altair_chart(chart.properties(height=240), width="stretch")
+section_header("Decision status", "Recorded human decisions for current assessments.")
 for col, outcome in zip(st.columns(4), ("Approved", "Conditionally Approved", "Rejected", "Awaiting decision")):
     with col:
         decision_badge(outcome)
         metric_card(outcome, decision_counts[outcome])
-with st.expander("Decision status distribution", expanded=True):
+with st.container(border=True):
     st.bar_chart({"Decision status": list(decision_counts),
                   "Current vendors": list(decision_counts.values())},
-                 x="Decision status", y="Current vendors", color="#1D4ED8")
-for col, title, count in zip(st.columns(4), ("Current vendors", "Confirmed critical failures", "Overdue actions", "Expired approvals"), (len(population("Current vendors")), len(population("Confirmed critical failure")), sum(bool(a["action_overdue"]) for a in current_actions), sum(bool(d["expired_approval"]) for d in current_decisions))):
-    with col: metric_card(title, count)
-st.caption("Counts use each vendor’s current assessment. Recorded decision totals include expired outcomes, shown separately below.")
-measure("Current vendors", population("Current vendors"), "vendor_id")
-section_header("Attention required", "Open a list to review the source records behind each count.")
+                 x="Decision status", y="Current vendors", color="#1D4ED8", height=240)
+section_header("Attention required", "Each row points to the next practical action.")
+attention = []
 if ws.decision_errors:
-    measure("Recorded decisions requiring review", named([
-        dict(row, vendor_id=assessments[row["assessment_id"]]["vendor_id"],
-             workflow_issue=ws.decision_errors[row["assessment_id"]])
+    attention.extend([
+        dict(issue_type="Decision review", vendor=vendor_label(ws, assessments[row["assessment_id"]]["vendor_id"]),
+             severity="High", due_date=row.get("review_date", ""), recommended_action="Review decision record",
+             detail=ws.decision_errors[row["assessment_id"]])
         for row in ws.rows("decision") if row["assessment_id"] in ws.decision_errors
         and vendors[assessments[row["assessment_id"]]["vendor_id"]]["current_assessment_id"] == row["assessment_id"]
-    ]), "decision_id")
-measure("Confirmed critical failures", population("Confirmed critical failure"), "vendor_id")
-measure("Unresolved critical questions", population("Unresolved critical question"), "vendor_id")
-measure("Overdue reviews", named(reviews), "vendor_id")
-measure("Open findings", named([row for row in current_actions if row["finding_status"] == "Open"]), "finding_id")
-measure("Open conditions", named([row for row in current_decisions if row["open_condition"]]), "decision_id")
+    ])
+attention.extend(dict(issue_type="Critical failure", vendor=row["vendor"], severity="Critical", due_date="",
+                      recommended_action="Review assessment", detail=row.get("assessment_id", ""))
+                  for row in population("Confirmed critical failure"))
+attention.extend(dict(issue_type="Overdue review", vendor=vendor_label(ws, row["vendor_id"]), severity="High",
+                      due_date=row.get("review_date", ""), recommended_action="Complete reassessment", detail="")
+                  for row in reviews)
+attention.extend(dict(issue_type="Open finding", vendor=vendor_label(ws, row["vendor_id"]), severity=row["severity"],
+                      due_date=row.get("due_date", ""), recommended_action="Review remediation", detail=row.get("finding_id", ""))
+                  for row in current_actions if row["finding_status"] == "Open")
+attention.extend(dict(issue_type="Open condition", vendor=vendor_label(ws, row["vendor_id"]), severity="Medium",
+                      due_date=row.get("condition_deadline", ""), recommended_action="Track condition", detail=row.get("decision_id", ""))
+                  for row in current_decisions if row["open_condition"])
+attention.extend(dict(issue_type="Incomplete assessment", vendor=row["vendor"], severity="Medium", due_date="",
+                      recommended_action="Complete assessment", detail=row.get("assessment_id", ""))
+                  for row in population("Incomplete"))
+show_rows(attention, columns=("issue_type", "vendor", "severity", "due_date", "recommended_action", "detail"), name="Attention required")
 
-st.subheader("Overdue actions")
-measure("Overdue corrective actions", named([row for row in current_actions if row["action_overdue"]]), "action_id")
-st.subheader("Expired approvals")
-measure("Expired approvals", named([row for row in current_decisions if row["expired_approval"]]), "decision_id")
-st.subheader("Incomplete assessments")
-measure("Incomplete assessments", population("Incomplete"), "assessment_id")
+with st.expander("Portfolio detail"):
+    show_rows(population("Current vendors"), name="Current vendors")
+    show_rows(named([row for row in current_actions if row["action_overdue"]]), name="Overdue corrective actions")
+    show_rows(named([row for row in current_decisions if row["expired_approval"]]), name="Expired approvals")
+    show_rows([dict(service_id=row["source_id"], service_name=row["name"], tier=row["tier"],
+                    linked_vendors=[vendor_label(ws, vid) for vid in row["linked_ids"]]) for row in services],
+              name="Concentration-risk services")
 
-st.subheader("Supplier concentration")
-measure("Concentration-risk services", [
-    dict(service_id=row["source_id"], service_name=row["name"], tier=row["tier"],
-         linked_vendors=[vendor_label(ws, vid) for vid in row["linked_ids"]])
-    for row in services], "service_id")
-
-st.subheader("Recent reassessments")
+section_header("Recent reassessments")
 recent = sorted((row for row in assessments.values() if row["supersedes_id"]
                  and row["assessment_date"] <= ws.report_date.isoformat()),
                 key=lambda row: row["assessment_date"], reverse=True)

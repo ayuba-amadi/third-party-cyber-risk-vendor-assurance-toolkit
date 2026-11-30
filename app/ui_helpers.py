@@ -85,6 +85,22 @@ def section_header(title, description=None):
     st.subheader(title)
     if description: st.caption(description)
 
+
+def compact_section(title, description=None):
+    """Render a consistent compact section heading."""
+    st.markdown(f'<div class="section-heading"><h2>{escape(title)}</h2></div>', unsafe_allow_html=True)
+    if description:
+        st.caption(description)
+
+
+def card_label(title, value, tone="info"):
+    """Render a small text metric suitable for dense overview rows."""
+    st.markdown(
+        f'<div class="summary-card summary-card-{escape(tone)}"><div class="summary-card-label">'
+        f'{escape(title)}</div><div class="summary-card-value">{escape(str(value))}</div></div>',
+        unsafe_allow_html=True,
+    )
+
 def show_validation_message(result):
     passed = getattr(result, "passed", bool(result))
     (st.success if passed else st.error)("Valid · Validation passed" if passed else "Invalid · Validation issues found")
@@ -110,7 +126,7 @@ HELP = {
 
 def dashboard_intro():
     st.html(
-        f'<h1 class="project-title">{PROJECT_TITLE}</h1>'
+        f'<p class="project-kicker">{PROJECT_TITLE}</p>'
         '<p class="project-subtitle">Operational supplier assurance, evidence review, risk decisions and remediation tracking.</p>'
     )
 
@@ -165,7 +181,9 @@ def start(title, instructions, *, before_title=None):
     st.title(title)
     workflow_header(title)
     with st.expander("How to use this page"):
-        st.write(instructions)
+        st.markdown(f"**What this page does:** {instructions}")
+        st.markdown("**What you should do:**")
+        st.markdown("1. Choose the relevant record or filter.\n2. Review the result and supporting information.\n3. Save changes only when the record is complete.")
     for message in ws.messages:
         st.success(message)
     ws.messages.clear()
@@ -245,13 +263,13 @@ def save(ws, candidate, message):
 
 TABLE_CSS = """
 .assurance-table-scroll { width:100%; overflow-x:auto; }
-.assurance-table { width:100%; border-collapse:collapse; font:15px/1.45 sans-serif; color:#1F2937; }
+.assurance-table { width:100%; border-collapse:collapse; font:14px/1.4 sans-serif; color:#1F2937; }
 .assurance-table th, .assurance-table td {
-    border:1px solid #9CA3AF; padding:.5rem .65rem; vertical-align:top; overflow-wrap:anywhere;
+    border:1px solid #D1D5DB; padding:.45rem .6rem; vertical-align:top; overflow-wrap:anywhere;
 }
-.assurance-table th { background:#E5E7EB; text-align:center; font-weight:700; white-space:nowrap; }
+.assurance-table th { background:#E5E7EB; text-align:center; font-weight:700; white-space:nowrap; color:#17324D; }
 .assurance-table td { background:#FFF; text-align:left; }
-.assurance-table tr:nth-child(even) td { background:#F3F4F6; }
+.assurance-table tr:nth-child(even) td { background:#F8FAFC; }
 .assurance-table td.center { text-align:center; }
 .assurance-table td.long { min-width:15rem; }
 .assurance-table .table-status {
@@ -347,7 +365,8 @@ def show_criticality(result):
     st.markdown("**Criticality classification**")
     severity_badge(result.final_band)
     st.write(f"Final classification · **{result.final_band}** · {result.total_points} points")
-    for item in result.calculation_trace[2:]:
-        st.write(item)
+    with st.expander("Show calculation", expanded=False):
+        for item in result.calculation_trace[2:]:
+            st.write(item)
     for error in result.errors:
         st.error(error)

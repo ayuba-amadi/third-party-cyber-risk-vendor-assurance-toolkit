@@ -12,8 +12,7 @@ if kind in ("Individual vendor assessment", "Decision report", "Remediation repo
         vid = select_vendor(ws, "report")
         if kind != "Reassessment comparison":
             aid = select_assessment(ws, vid, "report")
-st.write(f"Report date · {ws.report_date.isoformat()}")
-st.caption("Overdue and expired states are calculated using this date. Changing it updates the working view for this session.")
+st.caption(f"Report date · {ws.report_date.isoformat()} · overdue and expiry states use this session date.")
 if kind == "Management summary" and ws.operations is not None:
     management, concentration, reviews = ws.management()
     vendors, _, _, _, _, _ = ws.operations
@@ -24,10 +23,10 @@ if kind == "Management summary" and ws.operations is not None:
     summary_rows = [row for row in management if row["breakdown"] in ("criticality", "decision", "flag")]
     show_rows([dict(breakdown=row["breakdown"], group=row["group"], count=row["count"],
                     source_ids=row["source_ids"]) for row in summary_rows])
-    st.subheader("Concentration risk")
-    show_rows([dict(service=row["name"], tier=row["tier"], vendor_count=row["count"],
-                    linked_vendors=row["linked_ids"])
-               for row in concentration if row["kind"] == "Service" and row["concentration"]])
+    with st.expander("Concentration risk"):
+        show_rows([dict(service=row["name"], tier=row["tier"], vendor_count=row["count"],
+                        linked_vendors=row["linked_ids"])
+                   for row in concentration if row["kind"] == "Service" and row["concentration"]])
     st.subheader("Reconciliation")
     current_count = len(vendors)
     counts = {
@@ -55,14 +54,20 @@ if key in ws.reports:
     st.subheader("Generated report")
     st.info("\n\n".join(metadata[field] for field in ("limitations", "scope", "calculation_reason")
                            if metadata.get(field)))
-    for heading, rows, columns in sections:
-        st.subheader(heading)
-        show_rows(rows, columns=columns, name=heading)
-    st.subheader("Download report")
-    for col, (extension, mime, name) in zip(st.columns(4), (("csv", "text/csv", "CSV"), ("json", "application/json", "JSON"), ("md", "text/markdown", "Markdown"), ("html", "text/html", "HTML"))):
-        with col: st.download_button(f"Download {name}", formats[extension], f"{slug}.{extension}", mime)
-    if kind in ("Individual vendor assessment", "Management summary"):
-        package = "assessment" if kind == "Individual vendor assessment" else "management"
-        st.caption("The package contains this report and all changed CSV rows from this session.")
-        st.download_button(f"Download {package} package", export_package(ws, {slug: formats}),
-                           f"{package}-package.zip", "application/zip")
+    report_tabs = st.tabs(["Report tables", "Downloads", "Technical details"])
+    with report_tabs[0]:
+        for heading, rows, columns in sections:
+            st.subheader(heading)
+            show_rows(rows, columns=columns, name=heading)
+    with report_tabs[2]:
+        st.info("Technical metadata is retained in the generated report and package.")
+        show_rows([metadata], name="Report metadata")
+    with report_tabs[1]:
+        st.subheader("Download report")
+        for col, (extension, mime, name) in zip(st.columns(4), (("csv", "text/csv", "CSV"), ("json", "application/json", "JSON"), ("md", "text/markdown", "Markdown"), ("html", "text/html", "HTML"))):
+            with col: st.download_button(f"Download {name}", formats[extension], f"{slug}.{extension}", mime)
+        if kind in ("Individual vendor assessment", "Management summary"):
+            package = "assessment" if kind == "Individual vendor assessment" else "management"
+            st.caption("The package contains this report and all changed CSV rows from this session.")
+            st.download_button(f"Download {package} package", export_package(ws, {slug: formats}),
+                               f"{package}-package.zip", "application/zip")
