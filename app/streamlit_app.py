@@ -22,6 +22,10 @@ def main():
       max-width:1480px; padding-top:1rem; padding-bottom:2rem;
     }
     [data-testid="stSidebar"] { background:#FFFFFF; border-right:1px solid #E5E7EB; }
+    .sidebar-project-title {
+      color:#123B5D; font-size:.9rem; line-height:1.2; font-weight:700; text-align:justify;
+      text-align-last:center; margin:.35rem .65rem .7rem; padding-bottom:.65rem; border-bottom:1px solid #CBD5E1;
+    }
     [data-testid="stSidebarHeader"] { height:2.75rem; margin-bottom:0; }
     [data-testid="stSidebarNavItems"] > :first-child > [data-testid="stNavSectionHeader"] p {
       color:#123B5D; font-size:1.05rem; font-weight:700;
@@ -39,7 +43,7 @@ def main():
       background:transparent; border:0; padding:0; box-shadow:none;
     }
     .remediation-metric-status { min-height:2rem; }
-    .project-kicker { color:#64748B; font-size:.82rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:0; }
+    .project-title { color:#123B5D; font-size:clamp(1.7rem, 3vw, 2.35rem); line-height:1.12; font-weight:800; text-align:center; margin:.05rem 0 .35rem; }
     .project-subtitle {
       color:#374151; padding:.25rem 0 .55rem; margin:0; border-bottom:1px solid #CBD5E1;
     }
@@ -57,6 +61,7 @@ def main():
       min-height:2.15rem; padding:.35rem .5rem; border:1px solid #94A3B8; border-radius:6px;
       background:#FFF; color:#1F2937; font-size:.9rem; line-height:1.2; white-space:nowrap;
     }
+    .workflow-step a { display:flex; align-items:center; gap:.35rem; color:inherit; text-decoration:none; }
     .workflow-step-current { border:2px solid #123B5D; background:#DBEAFE; font-weight:700; }
     .workflow-step-number {
       display:inline-flex; align-items:center; justify-content:center; width:1.4rem; height:1.4rem;
@@ -82,7 +87,7 @@ def main():
       background:var(--badge-bg); color:var(--badge-text); font-weight:700; font-size:.82rem;
       line-height:1.25; letter-spacing:.01em;
     }
-    .stButton button, .stDownloadButton button { min-height:2.5rem; border-radius:7px; }
+    .stButton button, .stDownloadButton button { min-height:2.5rem; border-radius:7px; white-space:normal; }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
       color:#4B5563 !important; opacity:1 !important;
     }
@@ -91,6 +96,7 @@ def main():
       h1 { font-size:1.9rem; }
       .workflow-step { font-size:.9rem; }
       .summary-card { min-height:4.4rem; }
+      .stDownloadButton button { min-height:3rem; line-height:1.15; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; }
@@ -100,12 +106,7 @@ def main():
         st.Page(f"pages/{filename}.py", title=title, default=index == 0)
         for index, (title, filename) in enumerate(PAGES)
     ]
-    navigation = st.navigation({
-        "Overview": pages[:2],
-        "Assessment": pages[2:4],
-        "Decisions and Actions": pages[4:7],
-        "Reports and Quality": pages[7:],
-    })
+    navigation = st.navigation(pages)
     navigation.run()
 
 

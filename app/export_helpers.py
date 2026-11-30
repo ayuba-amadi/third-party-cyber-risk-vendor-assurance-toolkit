@@ -8,7 +8,7 @@ from io import BytesIO, StringIO
 import json
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from app.ui_helpers import TABLE_CSS, label, table_html
+from app.ui_helpers import PROJECT_TITLE, TABLE_CSS, label, table_html
 from src.config import APPLICATION_VERSION
 from src.operational_reports import LIMITATION, markdown_fields
 
@@ -20,6 +20,172 @@ REPORT_TYPES = (
 
 def json_text(value):
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def _display_value(value):
+    if value is None or value == "":
+        return ""
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def report_csv(sections):
+    """Flatten the shared human-readable report sections into a consistent CSV."""
+    rows = []
+    for section, records, columns in sections:
+        for record in records or [{}]:
+            keys = columns or tuple(record)
+            for key in keys:
+                if key in record:
+                    rows.append(dict(section=section, field=label(key), value=_display_value(record[key])))
+    return csv_text(rows, ("section", "field", "value"))
+
+
+def report_markdown(title, sections):
+    lines = [f"# {title}", ""]
+    for heading, records, columns in sections:
+        lines.extend([f"## {heading}", ""])
+        for record in records or [{}]:
+            if not record:
+                lines.append("No records.")
+            else:
+                for key in columns or tuple(record):
+                    if key in record:
+                        lines.append(f"- **{label(key)}:** {_display_value(record[key]) or 'None'}")
+            lines.append("")
+    return "\n".join(lines)
+
+
+def report_pdf(title, sections):
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
+                                        TableStyle)
+    except ImportError as exc:
+        raise RuntimeError("PDF export requires the reportlab dependency.") from exc
+    buffer = BytesIO()
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], alignment=TA_CENTER, textColor=colors.HexColor("#123B5D")))
+    styles.add(ParagraphStyle(name="Cell", parent=styles["BodyText"], fontSize=8.5, leading=10))
+    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=14 * mm, leftMargin=14 * mm,
+                            topMargin=16 * mm, bottomMargin=16 * mm, title=title)
+    story = [Paragraph(escape(PROJECT_TITLE), styles["ReportTitle"]), Spacer(1, 5 * mm),
+             Paragraph(escape(title), styles["Heading1"]), Spacer(1, 3 * mm)]
+    for heading, records, columns in sections:
+        story.append(Paragraph(escape(heading), styles["Heading2"]))
+        if not records:
+            story.append(Paragraph("No records.", styles["Cell"]))
+            continue
+        fields = list(columns or records[0])
+        data = [[Paragraph(escape(label(field)), styles["Cell"]) for field in fields]]
+        for record in records:
+            data.append([Paragraph(escape(_display_value(record.get(field, "")) or ""), styles["Cell"]) for field in fields])
+        available_width = A4[0] - 28 * mm
+        preferred = [55 if field in {"description", "question_text", "calculation_reason", "justification", "conditions"}
+                     else 30 if field in {"field", "value", "vendor", "service_name", "linked_vendors"}
+                     else 22 for field in fields]
+        scale = min(1, available_width / (sum(preferred) * mm))
+        table = Table(data, colWidths=[width * mm * scale for width in preferred], repeatRows=1, hAlign="LEFT")
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E5E7EB")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#17324D")),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), .35, colors.HexColor("#CBD5E1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.extend([table, Spacer(1, 4 * mm)])
+    def footer(canvas, document):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#64748B"))
+        canvas.drawRightString(A4[0] - 14 * mm, 9 * mm, f"Page {document.page}")
+        canvas.restoreState()
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
+
+
+def report_docx(title, sections):
+    try:
+        from docx import Document
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+    except ImportError as exc:
+        raise RuntimeError("Word export requires the python-docx dependency.") from exc
+    document = Document()
+    heading = document.add_heading(PROJECT_TITLE, 0)
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    document.add_heading(title, level=1)
+    for section, records, columns in sections:
+        document.add_heading(section, level=2)
+        if not records:
+            document.add_paragraph("No records.")
+            continue
+        fields = list(columns or records[0])
+        table = document.add_table(rows=1, cols=len(fields))
+        table.style = "Table Grid"
+        for cell, field in zip(table.rows[0].cells, fields):
+            cell.text = label(field)
+        for record in records:
+            cells = table.add_row().cells
+            for cell, field in zip(cells, fields):
+                cell.text = _display_value(record.get(field, ""))
+    buffer = BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def report_xlsx(title, sections):
+    try:
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Font, PatternFill
+        from openpyxl.utils import get_column_letter
+    except ImportError as exc:
+        raise RuntimeError("Spreadsheet export requires the openpyxl dependency.") from exc
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    used = set()
+    sheet_names = {
+        "Report metadata": "Metadata", "Vendor profile": "Vendor Profile",
+        "Risk and assessment summary": "Risk Summary", "Evidence summary": "Evidence Summary",
+        "Findings and corrective actions": "Findings and Actions", "Decision record": "Decision",
+        "Reassessment information": "Reassessment", "Domain completeness": "Completeness",
+        "Question results": "Question Results", "Linked services": "Linked Services",
+        "Source files": "Source Files",
+    }
+    for section, records, columns in sections:
+        base = sheet_names.get(section, "".join(char for char in section if char.isalnum() or char in " _-").strip() or "Report")
+        name = base[:31]
+        suffix = 2
+        while name in used:
+            name = f"{base[:27]} {suffix}"
+            suffix += 1
+        used.add(name)
+        sheet = workbook.create_sheet(name)
+        fields = list(columns or (records[0] if records else {"value": ""}))
+        sheet.append([label(field) for field in fields])
+        for record in records:
+            sheet.append([_display_value(record.get(field, "")) for field in fields])
+        for cell in sheet[1]:
+            cell.font = Font(bold=True, color="17324D")
+            cell.fill = PatternFill("solid", fgColor="E5E7EB")
+            cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+        for row in sheet.iter_rows(min_row=2):
+            for cell in row:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+        for index, column in enumerate(sheet.columns, 1):
+            width = min(55, max(12, max(len(str(cell.value or "")) for cell in column) + 2))
+            sheet.column_dimensions[get_column_letter(index)].width = width
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+    buffer = BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
 
 
 def csv_text(rows, fields=None):
@@ -148,9 +314,28 @@ def field_rows(fields):
     return [dict(field=label(key), value=value) for key, value in fields.items()]
 
 
-def finding_rows(rows):
+def _vendor_profile(vendor, assessment=None):
+    fields = (
+        ("Vendor", vendor.get("vendor_name", "")),
+        ("Category", vendor.get("category", "")),
+        ("Service description", vendor.get("service_description", "")),
+        ("Business owner", vendor.get("business_owner", "")),
+        ("Data sensitivity", vendor.get("data_sensitivity", "")),
+        ("Data types", vendor.get("data_types", "")),
+        ("System access", vendor.get("system_access", "")),
+        ("Dependency impact", vendor.get("dependency_impact", "")),
+        ("Replaceability", vendor.get("replaceability", "")),
+        ("Subcontractor use", vendor.get("subcontractor_use", "")),
+        ("Assessment status", vendor.get("assessment_status", "")),
+        ("Assessment type", f"{assessment.get('trigger', 'Assessment')} assessment" if assessment else ""),
+        ("Next due date", vendor.get("next_review_date", "")),
+    )
+    return [dict(field=field, value=value) for field, value in fields]
+
+
+def finding_rows(rows, vendors=None):
     return [
-        dict(finding_id=row["finding_id"], vendor_id=row["vendor_id"], assessment_id=row["assessment_id"],
+        dict(vendor=(vendors.get(row["vendor_id"], {}).get("vendor_name", "") if vendors else row.get("vendor_name", "")),
              severity=row["severity"], description=row["description"], action=row["action_text"],
              responsible_party=row["responsible_party"], deadline=row["due_date"],
              status=row["action_status"] or row["finding_status"],
@@ -168,7 +353,7 @@ def decision_rows(rows, *, include_ids=False):
                        justification=recorded.get("justification"), conditions=recorded.get("conditions"),
                        deadline=recorded.get("condition_deadline"), review_date=recorded.get("review_date"))
         if include_ids:
-            details = dict(vendor_id=row["vendor_id"], assessment_id=row["assessment_id"], **details)
+            details = dict(vendor=row.get("vendor_name", ""), assessment=row.get("assessment_name", ""), **details)
         result.append(details)
     return result
 
@@ -200,8 +385,11 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
     vendor = (individual["vendor"] if individual else
               next((row for row in workspace.rows("vendor") if row["vendor_id"] == vendor_id), {})
               if workspace and vendor_id else {})
-    vendor_scope = f"{vendor['vendor_name']} ({vendor['vendor_id']})" if vendor else vendor_id or "Portfolio-wide"
-    assessment_scope = individual["assessment"]["assessment_id"] if individual else assessment_id or "All in scope"
+    vendor_scope = vendor.get("vendor_name", "Portfolio-wide") if vendor else "Portfolio-wide"
+    if individual:
+        assessment_scope = f"{individual['assessment'].get('trigger', 'Assessment')} assessment · {individual['assessment'].get('status', '')}"
+    else:
+        assessment_scope = "All in scope"
     risks = workspace.operations[3] if workspace and workspace.operations else {}
 
     sections = []
@@ -211,14 +399,13 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
 
     add("Report metadata", [dict(report_item=key, value=value) for key, value in (
         ("Report type", kind), ("Vendor", vendor_scope), ("Assessment", assessment_scope),
-        ("Report date", metadata["report_date"]), ("Fictional-data status", "Fictional data"),
-        ("Source commit", metadata["source_commit"] or "Unavailable"), ("Toolkit version", metadata["version"]),
-    )])
+        ("Report date", metadata["report_date"]), ("Data status", "Fictional data"),
+    ) if value not in ("", None)])
     if vendor:
-        add("Vendor profile", field_rows(vendor))
+        add("Vendor profile", _vendor_profile(vendor, individual["assessment"] if individual else None))
 
-    findings_columns = ("finding_id", "vendor_id", "assessment_id", "severity", "description",
-                        "action", "responsible_party", "deadline", "status", "overdue")
+    findings_columns = ("vendor", "severity", "description", "action", "responsible_party",
+                        "deadline", "status", "overdue")
     reassessment_columns = ("version", "assessment_date", "material_change", "previous_rating",
                             "current_rating", "reassessment_status")
     if individual:
@@ -240,7 +427,8 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
         add("Evidence summary", [dict(evidence_status=status, count=counts[status],
                                       percentage=f"{counts[status] / total:.1%}" if total else "0.0%", notes=note)
                                  for status, note in EVIDENCE_NOTES.items()])
-        add("Findings and corrective actions", finding_rows(individual["findings_and_actions"]), findings_columns)
+        add("Findings and corrective actions", finding_rows(individual["findings_and_actions"],
+                                                           {vendor_id: vendor}), findings_columns)
         add("Decision record", decision_rows([individual["authorised_decision"]]))
         if workspace:
             try:
@@ -250,54 +438,72 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
             else:
                 add("Reassessment information", reassessment_rows(history, risks), reassessment_columns)
                 if history["change_events"]:
-                    add("Material changes and review triggers", history["change_events"])
+                    add("Material changes and review triggers", [dict(change_date=event["change_date"],
+                                                                        change_type=event["change_type"],
+                                                                        material=event["material"])
+                                                                   for event in history["change_events"]])
                 if history["pending_triggers"]:
                     add("Outstanding review triggers", [dict(trigger=value) for value in history["pending_triggers"]])
-        add("Domain completeness", individual["domain_progress"])
-        add("Question results", [{key: row[key] for key in (
-            "question_id", "question_text", "vendor_claim", "verified_answer", "effective_evidence_status",
+        bank = {row["question_id"]: row for row in workspace.rows("question")} if workspace else {}
+        add("Domain completeness", [dict(domain=bank.get(f"{row['domain']}-01", {}).get("domain", row["domain"]),
+                                           total=row["total_questions"], answered=row["answered_count"],
+                                           verified=row["verified_count"])
+                                     for row in individual["domain_progress"]])
+        add("Question results", [{key: row.get(key, "") for key in (
+            "question_text", "vendor_claim", "verified_answer", "effective_evidence_status",
             "risk_value", "calculation_reason")} for row in questions])
-        add("Linked services", individual["linked_services"])
-        add("Source records", [dict(record_ids=individual["source_ids"])])
+        add("Linked services", [dict(service_name=row.get("service_name", ""), service_tier=row.get("service_tier", ""),
+                                      service_owner=row.get("service_owner", "")) for row in individual["linked_services"]])
     elif kind == "Decision report":
-        add("Decision record", decision_rows(rows, include_ids=True))
+        add("Decision record", decision_rows(rows))
     elif kind == "Remediation report":
-        add("Findings and corrective actions", finding_rows([row for row in rows if "finding_id" in row]), findings_columns)
-        add("Conditional decisions", decision_rows([row for row in rows if "outcome" in row], include_ids=True))
+        add("Findings and corrective actions", finding_rows([row for row in rows if "finding_id" in row],
+                                                            workspace.operations[0] if workspace else None), findings_columns)
+        add("Conditional decisions", decision_rows([row for row in rows if "outcome" in row]))
     elif kind == "Reassessment comparison":
         add("Reassessment information", [record for history in rows
-                                         for record in reassessment_rows(history, risks, include_ids=True)],
-            ("vendor_id", "assessment_id", *reassessment_columns))
-        add("Material changes", [event for history in rows for event in history["change_events"]])
-        add("Outstanding review triggers", [dict(vendor_id=history["vendor_id"], trigger=trigger)
+                                         for record in reassessment_rows(history, risks)], reassessment_columns)
+        add("Material changes", [dict(change_date=event["change_date"], change_type=event["change_type"],
+                                      material=event["material"])
+                                 for history in rows for event in history["change_events"]])
+        add("Outstanding review triggers", [dict(trigger=trigger)
                                             for history in rows for trigger in history["pending_triggers"]])
     else:
-        add(kind if kind != "Data quality" else "Source table checks", rows)
         if kind == "Management summary":
-            add("Overdue reviews", metadata["overdue_reviews"])
+            add("Management summary", [dict(category=row.get("breakdown", ""), item=row.get("group", ""),
+                                              count=row.get("count", 0)) for row in rows])
+        elif kind == "Concentration risk":
+            add("Linked services", [dict(service_name=row.get("name", ""), service_tier=row.get("tier", ""),
+                                          vendor_count=row.get("count", 0), linked_vendors=row.get("linked_names", []))
+                                     for row in rows])
+        else:
+            add("Source table checks", rows)
+        if kind == "Management summary":
+            vendor_names = {item["vendor_id"]: item["vendor_name"] for item in workspace.rows("vendor")} if workspace else {}
+            add("Overdue reviews", [dict(vendor=vendor_names.get(row.get("vendor_id"), row.get("vendor", "")),
+                                         review_date=row.get("review_date", ""))
+                                    for row in metadata["overdue_reviews"]])
 
     counts = {table.path.name: len(table.rows) for table in workspace.tables.values()} if workspace else {}
     add("Source files", [dict(file=file, rows=counts.get(file), purpose=SOURCE_PURPOSES.get(file.removesuffix(".csv"), ""))
                          for file in metadata["source_files"]])
-    if metadata["warnings"]:
-        add("Warnings", [warning if isinstance(warning, dict) else dict(warning=warning)
-                         for warning in metadata["warnings"]])
     return sections
 
 
 def render_report(metadata, rows, *, sections=None):
     title = metadata["report"]
-    markdown = "\n".join([f"# {title}", "", *markdown_fields(metadata), "", "## Records", "",
-                           *markdown_fields(rows), "" if rows else "No matching records."])
     if sections is None:
         sections = report_sections(metadata, rows)
+    markdown = report_markdown(title, sections)
     tables = "".join(f"<h2>{escape(heading)}</h2>{table_html(records, columns=columns, name=heading)}"
                      for heading, records, columns in sections)
     notes = "".join(f"<p>{escape(metadata[key])}</p>" for key in ("limitations", "scope", "calculation_reason")
                     if metadata.get(key))
     return {
-        "csv": csv_text([{**metadata, **row} for row in rows] or [metadata]),
-        "json": json_text(dict(metadata, results=rows)),
+        "csv": report_csv(sections),
+        "json": json_text(dict(metadata, results=rows,
+                                human_readable_sections=[dict(section=heading, records=records)
+                                                         for heading, records, _ in sections])),
         "md": markdown,
         "html": ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
                  "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -306,6 +512,9 @@ def render_report(metadata, rows, *, sections=None):
                  "font:15px/1.45 sans-serif; } h1,h2 { color:#123B5D; }"
                  "aside { background:#F3F4F6; border-left:3px solid #64748B; padding:.2rem .8rem; }"
                  f"</style></head><body><h1>{escape(title)}</h1><aside>{notes}</aside>{tables}</body></html>"),
+        "pdf": report_pdf(title, sections),
+        "docx": report_docx(title, sections),
+        "xlsx": report_xlsx(title, sections),
     }
 
 

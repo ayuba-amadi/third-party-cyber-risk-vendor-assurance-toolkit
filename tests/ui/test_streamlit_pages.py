@@ -58,6 +58,8 @@ class StreamlitPages(unittest.TestCase):
         self.assertIn('aria-label="Primary vendor assurance workflow"', markdown)
         self.assertIn("Follow these steps in order when completing a vendor assurance review. Dashboard provides oversight, while Data Quality supports validation across the workflow.", markdown)
         self.assertNotIn("Register vendor</li><li>Assess criticality and risk", markdown)
+        for destination in ("Vendor_Register", "Assessment", "Evidence_Review", "Decisions", "Remediation", "Reassessment", "Reports"):
+            self.assertIn(f'href="/{destination}"', markdown)
 
         for name, current in (("2_Vendor_Register", "Vendor Register"), ("3_Assessment", "Assessment"),
                               ("4_Evidence_Review", "Evidence Review"), ("5_Decisions", "Decisions"),

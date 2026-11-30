@@ -63,9 +63,19 @@ if key in ws.reports:
         st.info("Technical metadata is retained in the generated report and package.")
         show_rows([metadata], name="Report metadata")
     with report_tabs[1]:
-        st.subheader("Download report")
-        for col, (extension, mime, name) in zip(st.columns(4), (("csv", "text/csv", "CSV"), ("json", "application/json", "JSON"), ("md", "text/markdown", "Markdown"), ("html", "text/html", "HTML"))):
-            with col: st.download_button(f"Download {name}", formats[extension], f"{slug}.{extension}", mime)
+        st.subheader("Download complete report")
+        st.caption("Each primary format contains the same complete report sections and human-readable content.")
+        primary = (("pdf", "application/pdf", "PDF", "pdf"),
+                   ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word document", "docx"),
+                   ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "spreadsheet", "xlsx"),
+                   ("csv", "text/csv", "CSV", "csv"))
+        for col, (extension, mime, name, suffix) in zip(st.columns(4), primary):
+            with col:
+                st.download_button(f"Download {name}", formats[extension], f"{slug}.{suffix}", mime, key=f"complete_{extension}_{slug}")
+        st.markdown("**Other formats**")
+        for col, (extension, mime, name) in zip(st.columns(3), (("json", "application/json", "JSON"), ("md", "text/markdown", "Markdown"), ("html", "text/html", "HTML"))):
+            with col:
+                st.download_button(f"Download {name}", formats[extension], f"{slug}.{extension}", mime, key=f"other_{extension}_{slug}")
         if kind in ("Individual vendor assessment", "Management summary"):
             package = "assessment" if kind == "Individual vendor assessment" else "management"
             st.caption("The package contains this report and all changed CSV rows from this session.")

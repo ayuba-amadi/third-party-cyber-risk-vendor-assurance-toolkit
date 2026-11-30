@@ -87,12 +87,12 @@ with st.expander("Add a fictional finding"):
 
 if not findings:
     st.stop()
-fid = st.selectbox("Finding", list(findings), format_func=lambda key: f"{key} · {findings[key]['description']}")
+fid = st.selectbox("Finding", list(findings), format_func=lambda key: findings[key]["description"])
 finding = findings[fid]
 st.subheader("Finding and corrective action details")
 severity_badge(finding["severity"])
 status_badge("Valid" if finding["status"] == "Closed" else "Incomplete")
-st.write(f"Finding · {finding['finding_id']} · {finding['description']}")
+st.write(f"Finding · {finding['description']}")
 if assessments[finding["assessment_id"]]["status"] == "Superseded":
     st.info("This historical finding remains available for reference.")
     st.stop()
@@ -106,7 +106,7 @@ with st.form(f"finding_{fid}"):
 
 related = {action["action_id"]: action for action in ws.rows("corrective_action") if action["finding_id"] == fid}
 act = st.selectbox("Corrective action", ["", *related],
-                   format_func=lambda key: f"{key} · {related[key]['action_text']}" if key else "Add corrective action")
+                   format_func=lambda key: related[key]["action_text"] if key else "Add corrective action")
 old = related.get(act, {})
 with st.form(f"action_{fid}_{act}"):
     values = {}

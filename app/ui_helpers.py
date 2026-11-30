@@ -126,7 +126,7 @@ HELP = {
 
 def dashboard_intro():
     st.html(
-        f'<p class="project-kicker">{PROJECT_TITLE}</p>'
+        f'<div class="project-title">{PROJECT_TITLE}</div>'
         '<p class="project-subtitle">Operational supplier assurance, evidence review, risk decisions and remediation tracking.</p>'
     )
 
@@ -135,6 +135,15 @@ WORKFLOW_STEPS = (
     "Vendor Register", "Assessment", "Evidence Review", "Decisions",
     "Remediation", "Reassessment", "Reports",
 )
+WORKFLOW_LINKS = {
+    "Vendor Register": "Vendor_Register",
+    "Assessment": "Assessment",
+    "Evidence Review": "Evidence_Review",
+    "Decisions": "Decisions",
+    "Remediation": "Remediation",
+    "Reassessment": "Reassessment",
+    "Reports": "Reports",
+}
 
 
 def workflow_header(current_page=None):
@@ -147,8 +156,9 @@ def workflow_header(current_page=None):
         current_attribute = ' aria-current="page"' if active else ""
         step_markup.append(
             f'<li class="workflow-step{active_class}"{current_attribute}>'
+            f'<a href="/{WORKFLOW_LINKS[step]}" aria-label="Open {escape(step)}">'
             f'<span class="workflow-step-number">{index + 1}</span>'
-            f'<span>{escape(step)}</span></li>'
+            f'<span>{escape(step)}</span></a></li>'
         )
         if index < len(WORKFLOW_STEPS) - 1:
             step_markup.append('<li class="workflow-arrow" aria-hidden="true">→</li>')
@@ -166,7 +176,7 @@ def start(title, instructions, *, before_title=None):
         st.session_state.workspace = Workspace.load()
     ws = st.session_state.workspace
     with st.sidebar:
-        st.header(PROJECT_TITLE)
+        st.markdown(f'<div class="sidebar-project-title">{escape(PROJECT_TITLE)}</div>', unsafe_allow_html=True)
         ws.set_report_date(st.date_input("Report date", ws.report_date, key="report_date",
                                          help="Changes overdue and expiry flags for this session."))
         st.caption(f"Fictional data directory · {DEFAULT_DATA_DIR.name}")
@@ -201,16 +211,17 @@ def label(field):
 
 
 def vendor_label(ws, vid):
-    return next((f"{vid} · {row['vendor_name']}" for row in ws.rows("vendor")
-                 if row["vendor_id"] == vid), vid or "None")
+    return next((row["vendor_name"] for row in ws.rows("vendor")
+                 if row["vendor_id"] == vid), "Unknown vendor" if vid else "None")
 
 
 def assessment_label(row):
-    return f"{row['assessment_id']} · Version {row['version_no']} · {row['trigger']} · {row['status']}"
+    trigger = str(row.get("trigger", "Assessment")).strip()
+    return f"{trigger} assessment · {row['status']}"
 
 
 def question_label(row):
-    return f"{row['question_id']} · {row['question_text']}"
+    return row["question_text"]
 
 
 def select_vendor(ws, key, ids=None):

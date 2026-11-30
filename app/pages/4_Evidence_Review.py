@@ -59,11 +59,14 @@ for qid in choices:
            ("received_date", "expiry_date", "reviewer_role", "reference_path")},
     ))
 st.subheader("Evidence records")
-show_rows(summary, columns=("question", "evidence_id", "status", "effective_status", "review_date",
+show_rows(summary, columns=("question", "status", "effective_status", "review_date",
                             "expiry_date", "rejection_reason"), name="Evidence records")
-download_csv(ws, "evidence_item", list(evidence.values()), "Download updated evidence records")
-download_csv(ws, "reviewer_audit_entry", [row for row in audit_rows if row["record_id"] in
-             {item["evidence_id"] for item in evidence.values()}], "Download evidence audit records")
+download_columns = st.columns(2)
+with download_columns[0]:
+    download_csv(ws, "evidence_item", list(evidence.values()), "Download updated evidence records")
+with download_columns[1]:
+    download_csv(ws, "reviewer_audit_entry", [row for row in audit_rows if row["record_id"] in
+                 {item["evidence_id"] for item in evidence.values()}], "Download evidence audit records")
 if not choices:
     st.stop()
 

@@ -24,9 +24,36 @@ class ExportTests(unittest.TestCase):
                 vendor = "VEN-001" if kind == "Individual vendor assessment" else ""
                 aid = "ASMT-001" if vendor else ""
                 formats = render_report(*report_payload(self.ws, kind, vendor, aid))
-                self.assertEqual(set(formats), {"csv", "json", "md", "html"})
+                self.assertEqual(set(formats), {"csv", "json", "md", "html", "pdf", "docx", "xlsx"})
                 self.assertEqual(json.loads(formats["json"])["report_date"], "2026-11-18")
                 self.assertTrue(list(csv.DictReader(StringIO(formats["csv"]))))
+
+    def test_complete_report_formats_are_readable_and_consistent(self):
+        metadata, rows = report_payload(self.ws, "Individual vendor assessment", "VEN-001", "ASMT-001")
+        sections = report_sections(metadata, rows, workspace=self.ws, vendor_id="VEN-001", assessment_id="ASMT-001")
+        formats = render_report(metadata, rows, sections=sections)
+        csv_rows = list(csv.DictReader(StringIO(formats["csv"])))
+        self.assertEqual({"section", "field", "value"}, set(csv_rows[0]))
+        sections_in_csv = {row["section"] for row in csv_rows}
+        self.assertIn("Vendor profile", sections_in_csv)
+        self.assertIn("Question results", sections_in_csv)
+        self.assertIn("Linked services", sections_in_csv)
+        self.assertTrue(formats["pdf"].startswith(b"%PDF"))
+        self.assertTrue(formats["docx"].startswith(b"PK"))
+        self.assertTrue(formats["xlsx"].startswith(b"PK"))
+        from docx import Document
+        from openpyxl import load_workbook
+        from io import BytesIO
+        doc = Document(BytesIO(formats["docx"]))
+        self.assertIn("Vendor profile", [paragraph.text for paragraph in doc.paragraphs])
+        workbook = load_workbook(BytesIO(formats["xlsx"]), read_only=True)
+        self.assertIn("Vendor Profile", workbook.sheetnames)
+        self.assertIn("Question Results", workbook.sheetnames)
+        self.assertNotIn("Source commit", formats["md"])
+        self.assertNotIn("Toolkit version", formats["html"])
+        for internal_id in ("VEN-001", "ASMT-001", "EV-001", "AM-01", "SVC-01"):
+            self.assertNotIn(internal_id, formats["md"])
+            self.assertNotIn(internal_id, formats["html"])
 
     def test_individual_report_tables_use_working_records(self):
         metadata, rows = report_payload(self.ws, REPORT_TYPES[0], "VEN-004", "ASMT-011")

@@ -34,11 +34,12 @@ if selected:
     current_criticality = ws.criticality_preview(selected)
     severity_badge(current_criticality.final_band)
     status_badge(selected["assessment_status"])
-    st.caption(f"{selected['vendor_name']} · {selected['category']} · Current assessment {selected['current_assessment_id'] or 'not started'}")
+    st.caption(f"{selected['vendor_name']} · {selected['category']} · {selected['assessment_status']}")
     st.page_link("pages/3_Assessment.py", label="Open selected vendor for assessment")
     with st.expander("Linked business services"):
         service_ids = {row["service_id"] for row in ws.rows("vendor_service_link") if row["vendor_id"] == vid}
-        show_rows([row for row in ws.rows("business_service") if row["service_id"] in service_ids])
+        show_rows([dict(service_name=row["service_name"], service_tier=row["service_tier"], service_owner=row["service_owner"])
+                   for row in ws.rows("business_service") if row["service_id"] in service_ids], name="Linked services")
     with st.expander("Why this criticality?"):
         show_criticality(current_criticality)
     download_csv(ws, "vendor", [selected], "Download vendor record", "selected_vendor_export")

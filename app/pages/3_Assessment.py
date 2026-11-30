@@ -52,7 +52,7 @@ if missing:
     with st.expander(f"Questions needing completion or review · {len(missing)}"):
         for row in missing:
             st.write(f"{question_label(bank[row['question_id']])} · {row['calculation_reason']}")
-with st.expander("Why this assessment result?", expanded=False):
+with st.expander("How this result was calculated", expanded=False):
     for reason in result["calculation_trace"]:
         st.write(reason)
     flagged = [dict(question_id=row["question_id"], question=bank[row["question_id"]]["question_text"],

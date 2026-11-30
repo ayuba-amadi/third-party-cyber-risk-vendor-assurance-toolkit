@@ -59,15 +59,18 @@ if recorded:
                     review_date=recorded["review_date"] or "Not recorded",
                     expiry_date=recorded["expiry_date"] or "Not recorded")], name="Decision record details")
 with st.expander("Current and historical decision records", expanded=True):
-    show_rows([dict(row, selection="Current" if row["assessment_id"] == vendors[vid]["current_assessment_id"]
-                    else "Historical", decision_maker=next((event["note"] for event in ws.rows("reviewer_audit_entry")
-                        if event["table_name"] == "decision" and event["record_id"] == row["decision_id"]
-                        and event["action"] == "Decided" and event["note"].startswith("Fictional decision-maker")),
-                        "Name unavailable in source CSV")) for row in records])
-download_csv(ws, "decision", records, "Download decision records")
+    show_rows([dict(assessment=assessment_label(assessments[row["assessment_id"]]), outcome=row["outcome"],
+                    decision_date=row["decision_date"], review_date=row["review_date"], expiry_date=row["expiry_date"],
+                    selection="Current" if row["assessment_id"] == vendors[vid]["current_assessment_id"] else "Historical")
+               for row in records], columns=("assessment", "outcome", "decision_date", "review_date", "expiry_date", "selection"),
+              name="Decision history")
+decision_downloads = st.columns(2)
+with decision_downloads[0]:
+    download_csv(ws, "decision", records, "Download decision records")
 ids = {row["decision_id"] for row in records}
-download_csv(ws, "reviewer_audit_entry", [row for row in ws.rows("reviewer_audit_entry")
-             if row["table_name"] == "decision" and row["record_id"] in ids], "Download decision audit records")
+with decision_downloads[1]:
+    download_csv(ws, "reviewer_audit_entry", [row for row in ws.rows("reviewer_audit_entry")
+                 if row["table_name"] == "decision" and row["record_id"] in ids], "Download decision audit records")
 if recorded or aid != vendors[vid]["current_assessment_id"]:
     st.info("Decision entry is available for current assessments awaiting a decision.")
     st.stop()

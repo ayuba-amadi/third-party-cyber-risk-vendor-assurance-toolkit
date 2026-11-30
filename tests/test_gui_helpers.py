@@ -46,7 +46,7 @@ class GuiTests(unittest.TestCase):
     def test_assessment_and_evidence_fixtures(self):
         self.page("3_Assessment")
         self.control("selectbox", "Vendor").select("VEN-001").run()
-        self.assertIn("ASMT-001", self.visible())
+        self.assertIn("Initial assessment · Submitted", self.visible())
         self.control("selectbox", "Vendor").select("VEN-009").run()
         self.assertIn("Confirmed critical failures impose a High minimum", self.visible())
         self.page("4_Evidence_Review")
