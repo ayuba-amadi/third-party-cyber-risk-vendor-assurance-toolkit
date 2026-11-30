@@ -9,6 +9,7 @@ import json
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from app.ui_helpers import PROJECT_TITLE, TABLE_CSS, label, table_html
+from app.report_renderers import ReportSection, render_formats
 from src.config import APPLICATION_VERSION
 from src.operational_reports import LIMITATION, markdown_fields
 
@@ -394,8 +395,23 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
 
     sections = []
 
+    descriptions = {
+        "Report metadata": "Basic information identifying this report and its reporting scope.",
+        "Vendor profile": "The supplier profile and business characteristics used in the assessment.",
+        "Risk and assessment summary": "Calculated criticality, risk, evidence, and completeness results.",
+        "Evidence summary": "Evidence-status totals used by the assessment calculation.",
+        "Findings and corrective actions": "Open findings, accountable parties, deadlines, and remediation status.",
+        "Decision record": "The recorded human decision and its supporting conditions.",
+        "Reassessment information": "Assessment versions, ratings, and reassessment status.",
+        "Domain completeness": "Question completion and verification totals by control domain.",
+        "Question results": "Control-level claims, verified answers, evidence status, and calculated risk values.",
+        "Linked services": "Business services linked to the assessed supplier.",
+        "Source files": "Source tables included in the working report and their purpose.",
+        "Report limitations and methodology": "Important limitations and the method used to calculate and interpret results.",
+    }
+
     def add(title, records, columns=None):
-        sections.append((title, records, columns))
+        sections.append(ReportSection(title, list(records or []), tuple(columns or ()), descriptions.get(title, "")))
 
     add("Report metadata", [dict(report_item=key, value=value) for key, value in (
         ("Report type", kind), ("Vendor", vendor_scope), ("Assessment", assessment_scope),
@@ -487,6 +503,11 @@ def report_sections(metadata, rows, *, workspace=None, vendor_id="", assessment_
     counts = {table.path.name: len(table.rows) for table in workspace.tables.values()} if workspace else {}
     add("Source files", [dict(file=file, rows=counts.get(file), purpose=SOURCE_PURPOSES.get(file.removesuffix(".csv"), ""))
                          for file in metadata["source_files"]])
+    add("Report limitations and methodology", [
+        dict(item="Limitations", details=metadata.get("limitations", "")),
+        dict(item="Scope", details=metadata.get("scope", "")),
+        dict(item="Calculation method", details=metadata.get("calculation_reason", "")),
+    ])
     return sections
 
 
@@ -494,28 +515,16 @@ def render_report(metadata, rows, *, sections=None):
     title = metadata["report"]
     if sections is None:
         sections = report_sections(metadata, rows)
-    markdown = report_markdown(title, sections)
+    formats = render_formats(title, sections)
+    markdown = formats["md"]
     tables = "".join(f"<h2>{escape(heading)}</h2>{table_html(records, columns=columns, name=heading)}"
                      for heading, records, columns in sections)
     notes = "".join(f"<p>{escape(metadata[key])}</p>" for key in ("limitations", "scope", "calculation_reason")
                     if metadata.get(key))
-    return {
-        "csv": report_csv(sections),
-        "json": json_text(dict(metadata, results=rows,
-                                human_readable_sections=[dict(section=heading, records=records)
-                                                         for heading, records, _ in sections])),
-        "md": markdown,
-        "html": ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
-                 "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-                 f"<title>{escape(title)}</title><style>{TABLE_CSS}"
-                 "body { max-width:90rem; margin:1.5rem auto; padding:0 1rem; color:#1F2937;"
-                 "font:15px/1.45 sans-serif; } h1,h2 { color:#123B5D; }"
-                 "aside { background:#F3F4F6; border-left:3px solid #64748B; padding:.2rem .8rem; }"
-                 f"</style></head><body><h1>{escape(title)}</h1><aside>{notes}</aside>{tables}</body></html>"),
-        "pdf": report_pdf(title, sections),
-        "docx": report_docx(title, sections),
-        "xlsx": report_xlsx(title, sections),
-    }
+    formats["json"] = json_text(dict(metadata, results=rows,
+                                      human_readable_sections=[dict(section=heading, records=records)
+                                                               for heading, records, _ in sections]))
+    return formats
 
 
 def export_package(workspace, reports, *, changed=None):
@@ -539,3 +548,4 @@ def export_package(workspace, reports, *, changed=None):
             for extension, content in formats.items():
                 archive.writestr(f"reports/{name}.{extension}", content)
     return buffer.getvalue()
+
