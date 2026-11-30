@@ -45,29 +45,24 @@ def main():
     .remediation-metric-status { min-height:2rem; }
     .project-title { color:#123B5D; font-size:clamp(1.7rem, 3vw, 2.35rem); line-height:1.12; font-weight:800; text-align:center; margin:.05rem 0 .35rem; }
     .project-subtitle {
-      color:#374151; padding:.25rem 0 .55rem; margin:0; border-bottom:1px solid #CBD5E1;
+      color:#374151; padding:.25rem 0 .55rem; margin:0; border-bottom:1px solid #CBD5E1; text-align:center;
     }
-    .workflow-header {
+    .workflow-accessible-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+    .st-key-workflow-header {
       width:100%; box-sizing:border-box; overflow-x:auto; overscroll-behavior-inline:contain;
       margin:.65rem 0 .35rem; padding:.55rem; border:1px solid #CBD5E1; border-radius:8px;
       background:#EFF6FF;
     }
-    .workflow-steps {
-      display:flex; align-items:center; justify-content:space-between; gap:.45rem;
-      width:max-content; min-width:100%; padding:0; margin:0; list-style:none;
-    }
-    .workflow-step {
-      display:flex; align-items:center; gap:.35rem; flex:1 0 auto; justify-content:center;
+    .st-key-workflow-header [data-testid="stHorizontalBlock"] { min-width:58rem; gap:.35rem; }
+    .st-key-workflow-header [data-testid="stPageLink"] a {
       min-height:2.15rem; padding:.35rem .5rem; border:1px solid #94A3B8; border-radius:6px;
       background:#FFF; color:#1F2937; font-size:.9rem; line-height:1.2; white-space:nowrap;
+      text-decoration:none; justify-content:center;
     }
-    .workflow-step a { display:flex; align-items:center; gap:.35rem; color:inherit; text-decoration:none; }
-    .workflow-step-current { border:2px solid #123B5D; background:#DBEAFE; font-weight:700; }
-    .workflow-step-number {
-      display:inline-flex; align-items:center; justify-content:center; width:1.4rem; height:1.4rem;
-      border:1px solid #64748B; border-radius:50%; background:#F8FAFC; font-size:.82rem; font-weight:700;
+    .st-key-workflow-header [data-testid="stPageLink"] a[aria-current="page"],
+    .st-key-workflow-header [data-testid="stPageLink"] a[aria-disabled="true"] {
+      border:2px solid #123B5D; background:#DBEAFE; font-weight:700;
     }
-    .workflow-arrow { flex:0 0 auto; color:#123B5D; font-size:1.35rem; line-height:1; }
     .workflow-guidance { margin:.35rem 0 .65rem; color:#374151; font-size:.9rem; }
     .section-heading { border-bottom:1px solid #CBD5E1; margin-top:.75rem; }
     .section-heading h2 { margin-bottom:.2rem; }
@@ -88,15 +83,18 @@ def main():
       line-height:1.25; letter-spacing:.01em;
     }
     .stButton button, .stDownloadButton button { min-height:2.5rem; border-radius:7px; white-space:normal; }
+    .st-key-report-download-row [data-testid="stVerticalBlock"] { display:flex; flex-flow:row wrap; gap:.35rem; align-items:center; }
+    .st-key-report-download-row [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] { flex:1 1 8rem; min-width:8rem; }
+    .st-key-report-download-row .stDownloadButton button { width:100%; min-height:2.5rem; }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
       color:#4B5563 !important; opacity:1 !important;
     }
     @media (max-width: 800px) {
       [data-testid="stMainBlockContainer"] { padding: .75rem .85rem 1.5rem; }
       h1 { font-size:1.9rem; }
-      .workflow-step { font-size:.9rem; }
       .summary-card { min-height:4.4rem; }
       .stDownloadButton button { min-height:3rem; line-height:1.15; }
+      .st-key-workflow-header [data-testid="stHorizontalBlock"] { min-width:58rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; }

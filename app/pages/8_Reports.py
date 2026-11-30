@@ -64,20 +64,18 @@ if key in ws.reports:
         show_rows([metadata], name="Report metadata")
     with report_tabs[1]:
         st.subheader("Download complete report")
-        st.caption("Each primary format contains the same complete report sections and human-readable content.")
-        primary = (("pdf", "application/pdf", "PDF", "pdf"),
-                   ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word document", "docx"),
-                   ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "spreadsheet", "xlsx"),
-                   ("csv", "text/csv", "CSV", "csv"))
-        for col, (extension, mime, name, suffix) in zip(st.columns(4), primary):
-            with col:
-                st.download_button(f"Download {name}", formats[extension], f"{slug}.{suffix}", mime, key=f"complete_{extension}_{slug}")
-        st.markdown("**Other formats**")
-        for col, (extension, mime, name) in zip(st.columns(3), (("json", "application/json", "JSON"), ("md", "text/markdown", "Markdown"), ("html", "text/html", "HTML"))):
-            with col:
-                st.download_button(f"Download {name}", formats[extension], f"{slug}.{extension}", mime, key=f"other_{extension}_{slug}")
-        if kind in ("Individual vendor assessment", "Management summary"):
-            package = "assessment" if kind == "Individual vendor assessment" else "management"
-            st.caption("The package contains this report and all changed CSV rows from this session.")
-            st.download_button(f"Download {package} package", export_package(ws, {slug: formats}),
-                               f"{package}-package.zip", "application/zip")
+        package = "assessment" if kind == "Individual vendor assessment" else "management" if kind == "Management summary" else "complete-report"
+        downloads = (
+            ("pdf", "application/pdf", "Download PDF", f"{slug}.pdf"),
+            ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Download Word document", f"{slug}.docx"),
+            ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Download spreadsheet", f"{slug}.xlsx"),
+            ("csv", "text/csv", "Download CSV", f"{slug}.csv"),
+            ("json", "application/json", "Download JSON", f"{slug}.json"),
+            ("md", "text/markdown", "Download Markdown", f"{slug}.md"),
+            ("html", "text/html", "Download HTML", f"{slug}.html"),
+            ("package", "application/zip", "Download complete package", f"{package}-package.zip"),
+        )
+        with st.container(key="report-download-row"):
+            for extension, mime, label_text, filename in downloads:
+                payload = export_package(ws, {slug: formats}) if extension == "package" else formats[extension]
+                st.download_button(label_text, payload, filename, mime, key=f"complete_{extension}_{slug}", width="content")

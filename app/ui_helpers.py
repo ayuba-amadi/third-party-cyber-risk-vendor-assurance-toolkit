@@ -136,35 +136,32 @@ WORKFLOW_STEPS = (
     "Remediation", "Reassessment", "Reports",
 )
 WORKFLOW_LINKS = {
-    "Vendor Register": "Vendor_Register",
-    "Assessment": "Assessment",
-    "Evidence Review": "Evidence_Review",
-    "Decisions": "Decisions",
-    "Remediation": "Remediation",
-    "Reassessment": "Reassessment",
-    "Reports": "Reports",
+    "Vendor Register": "pages/2_Vendor_Register.py",
+    "Assessment": "pages/3_Assessment.py",
+    "Evidence Review": "pages/4_Evidence_Review.py",
+    "Decisions": "pages/5_Decisions.py",
+    "Remediation": "pages/6_Remediation.py",
+    "Reassessment": "pages/7_Reassessment.py",
+    "Reports": "pages/8_Reports.py",
 }
 
 
 def workflow_header(current_page=None):
     """Render the primary vendor-assurance workflow shared by application pages."""
-    current = str(current_page or "").casefold()
-    step_markup = []
-    for index, step in enumerate(WORKFLOW_STEPS):
-        active = step.casefold() == current
-        active_class = " workflow-step-current" if active else ""
-        current_attribute = ' aria-current="page"' if active else ""
-        step_markup.append(
-            f'<li class="workflow-step{active_class}"{current_attribute}>'
-            f'<a href="/{WORKFLOW_LINKS[step]}" aria-label="Open {escape(step)}">'
-            f'<span class="workflow-step-number">{index + 1}</span>'
-            f'<span>{escape(step)}</span></a></li>'
-        )
-        if index < len(WORKFLOW_STEPS) - 1:
-            step_markup.append('<li class="workflow-arrow" aria-hidden="true">→</li>')
+    with st.container(key="workflow-header"):
+        st.markdown('<span class="workflow-accessible-label" aria-label="Primary vendor assurance workflow">Primary vendor assurance workflow</span>',
+                    unsafe_allow_html=True)
+        columns = st.columns(len(WORKFLOW_STEPS), gap="small")
+        for index, step in enumerate(WORKFLOW_STEPS):
+            with columns[index]:
+                label_text = f"{index + 1} {step}" + ("  →" if index < len(WORKFLOW_STEPS) - 1 else "")
+                st.page_link(
+                    WORKFLOW_LINKS[step],
+                    label=label_text,
+                    help=f"Open {step}",
+                    width="content",
+                )
     st.markdown(
-        '<nav class="workflow-header" aria-label="Primary vendor assurance workflow">'
-        '<ol class="workflow-steps">' + "".join(step_markup) + '</ol></nav>'
         '<p class="workflow-guidance">Follow these steps in order when completing a vendor assurance review. '
         'Dashboard provides oversight, while Data Quality supports validation across the workflow.</p>',
         unsafe_allow_html=True,

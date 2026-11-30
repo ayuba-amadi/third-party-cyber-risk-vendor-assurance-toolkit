@@ -74,11 +74,18 @@ class GuiTests(unittest.TestCase):
     def test_reports_and_validation(self):
         self.page("8_Reports")
         self.control("button", "Generate report").click().run()
-        self.assertIn("Download CSV", self.visible())
-        self.assertIn("Download assessment package", self.visible())
+        download_labels = [item.label for item in self.app.download_button]
+        self.assertEqual(download_labels, [
+            "Download PDF", "Download Word document", "Download spreadsheet", "Download CSV",
+            "Download JSON", "Download Markdown", "Download HTML", "Download complete package",
+        ])
+        self.assertNotIn("Other formats", self.visible())
         self.control("selectbox", "Report type").select("Management summary").run()
         self.control("button", "Generate report").click().run()
-        self.assertIn("Download management package", self.visible())
+        self.assertEqual(
+            [item.label for item in self.app.download_button][-1],
+            "Download complete package",
+        )
         self.page("9_Data_Quality")
         self.control("button", "Run validation").click().run()
         self.assertIn("Validation passed.", self.visible())

@@ -53,22 +53,26 @@ class StreamlitPages(unittest.TestCase):
         markdown = "\n".join(item.value for item in app.markdown)
         steps = ("Vendor Register", "Assessment", "Evidence Review", "Decisions",
                  "Remediation", "Reassessment", "Reports")
-        positions = [markdown.index(step) for step in steps]
-        self.assertEqual(positions, sorted(positions))
+        link_labels = [link.label for link in app.page_link]
+        self.assertEqual([label.split(" ", 1)[1].rstrip(" →") for label in link_labels], list(steps))
         self.assertIn('aria-label="Primary vendor assurance workflow"', markdown)
         self.assertIn("Follow these steps in order when completing a vendor assurance review. Dashboard provides oversight, while Data Quality supports validation across the workflow.", markdown)
         self.assertNotIn("Register vendor</li><li>Assess criticality and risk", markdown)
-        for destination in ("Vendor_Register", "Assessment", "Evidence_Review", "Decisions", "Remediation", "Reassessment", "Reports"):
-            self.assertIn(f'href="/{destination}"', markdown)
+        self.assertEqual(
+            [link.proto.page for link in app.page_link],
+            ["Vendor_Register", "Assessment", "Evidence_Review", "Decisions",
+             "Remediation", "Reassessment", "Reports"],
+        )
+        self.assertFalse(any('target="_blank"' in item.value for item in app.markdown))
 
         for name, current in (("2_Vendor_Register", "Vendor Register"), ("3_Assessment", "Assessment"),
                               ("4_Evidence_Review", "Evidence Review"), ("5_Decisions", "Decisions"),
                               ("6_Remediation", "Remediation"), ("7_Reassessment", "Reassessment"),
                               ("8_Reports", "Reports")):
             page = self.page(name)
-            page_markdown = "\n".join(item.value for item in page.markdown)
-            self.assertIn(f'aria-current="page"', page_markdown)
-            self.assertIn(f'<span>{current}</span>', page_markdown)
+            workflow_labels = [link.label for link in page.page_link[:7]]
+            self.assertTrue(any(current in label for label in workflow_labels))
+            self.assertEqual(len(workflow_labels), 7)
 
     def test_vendor_search_filter_and_validation(self):
         app = self.page("2_Vendor_Register")

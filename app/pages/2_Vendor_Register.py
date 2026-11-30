@@ -85,12 +85,18 @@ def render_vendor_entry():
                     help="Enter YYYY-MM-DD." if field == "next_review_date" else None).strip()
 
     st.markdown("**Review status and validation**")
-    if st.button("Clear form"):
+    action_columns = st.columns(4, gap="small")
+    with action_columns[0]:
+        clear = st.button("Clear form", width="content")
+    with action_columns[1]:
+        validate = st.button("Validate vendor", disabled=not record, width="content")
+    with action_columns[2]:
+        calculate = st.button("Calculate criticality", disabled=not record, width="content")
+    with action_columns[3]:
+        submit = st.button("Save vendor to session", disabled=not record, width="content")
+    if clear:
         st.session_state.vendor_form_generation = generation + 1
         st.rerun()
-    validate = st.button("Validate vendor", disabled=not record)
-    calculate = st.button("Calculate criticality", disabled=not record)
-    submit = st.button("Save vendor to session", disabled=not record)
     return record, replace, selected, validate, calculate, submit
 
 
