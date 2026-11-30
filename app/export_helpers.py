@@ -516,11 +516,6 @@ def render_report(metadata, rows, *, sections=None):
     if sections is None:
         sections = report_sections(metadata, rows)
     formats = render_formats(title, sections)
-    markdown = formats["md"]
-    tables = "".join(f"<h2>{escape(heading)}</h2>{table_html(records, columns=columns, name=heading)}"
-                     for heading, records, columns in sections)
-    notes = "".join(f"<p>{escape(metadata[key])}</p>" for key in ("limitations", "scope", "calculation_reason")
-                    if metadata.get(key))
     formats["json"] = json_text(dict(metadata, results=rows,
                                       human_readable_sections=[dict(section=heading, records=records)
                                                                for heading, records, _ in sections]))
