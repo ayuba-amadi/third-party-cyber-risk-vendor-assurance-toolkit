@@ -11,7 +11,7 @@ from html import escape
 from io import BytesIO
 import csv
 import json
-from typing import Iterable, Mapping, Sequence
+from typing import Iterable, Sequence
 
 from app.ui_helpers import PROJECT_TITLE, label
 
@@ -123,18 +123,17 @@ def _report_rows(section: ReportSection):
 
 def report_csv(sections) -> str:
     """Return a complete, tabular CSV with one row per section field."""
-    output = BytesIO()
-    text = []
+    rows = []
     for section in normalise_sections(sections):
         for record in section.records or [{}]:
             for field_name in _fields(section):
                 if field_name in record:
-                    text.append({"section": section.title, "field": label(field_name), "value": _value(record[field_name])})
+                    rows.append({"section": section.title, "field": label(field_name), "value": _value(record[field_name])})
     from io import StringIO
     buffer = StringIO(newline="")
     writer = csv.DictWriter(buffer, fieldnames=("section", "field", "value"), lineterminator="\n")
     writer.writeheader()
-    writer.writerows(text)
+    writer.writerows(rows)
     return buffer.getvalue()
 
 
@@ -176,7 +175,7 @@ def report_pdf(title: str, sections) -> bytes:
         from reportlab.lib.pagesizes import A4, landscape
         from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
         from reportlab.lib.units import inch
-        from reportlab.platypus import BaseDocTemplate, Frame, KeepTogether, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
+        from reportlab.platypus import BaseDocTemplate, Frame, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
     except ImportError as exc:
         raise RuntimeError("PDF export requires the reportlab dependency.") from exc
 
@@ -353,7 +352,7 @@ def report_docx(title: str, sections) -> bytes:
     try:
         from docx import Document
         from docx.enum.text import WD_ALIGN_PARAGRAPH
-        from docx.shared import Inches, Pt
+        from docx.shared import Pt
     except ImportError as exc:
         raise RuntimeError("Word export requires the python-docx dependency.") from exc
 
