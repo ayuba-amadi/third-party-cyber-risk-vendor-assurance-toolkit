@@ -28,7 +28,8 @@ NARRATIVE_FIELDS = {
     "reviewer_note", "rejection_reason", "trigger",
 }
 CENTRED_FIELDS = {
-    "count", "total", "answered", "verified", "completion", "completion_percentage",
+    "count", "total", "answered", "verified", "rows", "source_rows", "working_rows",
+    "vendor_count", "completion", "completion_percentage", "loaded",
     "risk_value", "score", "total_points", "percentage", "version", "version_no",
     "date", "review_date", "received_date", "expiry_date", "deadline", "due_date",
     "assessment_date", "condition_deadline", "next_due_date", "status", "severity",
