@@ -48,6 +48,26 @@ class StreamlitPages(unittest.TestCase):
         self.assertIn('aria-label="Critical"', markdown)
         self.assertIn(">Critical</span>", markdown)
 
+    def test_shared_workflow_header_is_exact_and_dashboard_has_no_legacy_duplicate(self):
+        app = self.page("1_Dashboard")
+        markdown = "\n".join(item.value for item in app.markdown)
+        steps = ("Vendor Register", "Assessment", "Evidence Review", "Decisions",
+                 "Remediation", "Reassessment", "Reports")
+        positions = [markdown.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('aria-label="Primary vendor assurance workflow"', markdown)
+        self.assertIn("Follow these steps in order when completing a vendor assurance review. Dashboard provides oversight, while Data Quality supports validation across the workflow.", markdown)
+        self.assertNotIn("Register vendor</li><li>Assess criticality and risk", markdown)
+
+        for name, current in (("2_Vendor_Register", "Vendor Register"), ("3_Assessment", "Assessment"),
+                              ("4_Evidence_Review", "Evidence Review"), ("5_Decisions", "Decisions"),
+                              ("6_Remediation", "Remediation"), ("7_Reassessment", "Reassessment"),
+                              ("8_Reports", "Reports")):
+            page = self.page(name)
+            page_markdown = "\n".join(item.value for item in page.markdown)
+            self.assertIn(f'aria-current="page"', page_markdown)
+            self.assertIn(f'<span>{current}</span>', page_markdown)
+
     def test_vendor_search_filter_and_validation(self):
         app = self.page("2_Vendor_Register")
         app.text_input[0].set_value("VEN-003").run()

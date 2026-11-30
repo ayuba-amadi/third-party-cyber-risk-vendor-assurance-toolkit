@@ -44,14 +44,27 @@ def main():
     .project-subtitle {
       color:#374151; padding:.4rem 0 .8rem; margin:0; border-bottom:1px solid #CBD5E1;
     }
+    .workflow-header {
+      width:100%; box-sizing:border-box; overflow-x:auto; overscroll-behavior-inline:contain;
+      margin:.9rem 0 .45rem; padding:.75rem; border:1px solid #CBD5E1; border-radius:8px;
+      background:#EFF6FF;
+    }
     .workflow-steps {
-      display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));
-      gap:.4rem; padding:0; margin:0; list-style-position:inside;
+      display:flex; align-items:center; justify-content:space-between; gap:.45rem;
+      width:max-content; min-width:100%; padding:0; margin:0; list-style:none;
     }
-    .workflow-steps li {
-      background:#FFF; border:1px solid #CBD5E1; border-radius:6px; padding:.45rem .55rem;
-      font-size:.9rem;
+    .workflow-step {
+      display:flex; align-items:center; gap:.35rem; flex:1 0 auto; justify-content:center;
+      min-height:2.5rem; padding:.45rem .6rem; border:1px solid #94A3B8; border-radius:6px;
+      background:#FFF; color:#1F2937; font-size:.95rem; line-height:1.25; white-space:nowrap;
     }
+    .workflow-step-current { border:2px solid #123B5D; background:#DBEAFE; font-weight:700; }
+    .workflow-step-number {
+      display:inline-flex; align-items:center; justify-content:center; width:1.4rem; height:1.4rem;
+      border:1px solid #64748B; border-radius:50%; background:#F8FAFC; font-size:.82rem; font-weight:700;
+    }
+    .workflow-arrow { flex:0 0 auto; color:#123B5D; font-size:1.35rem; line-height:1; }
+    .workflow-guidance { margin:.45rem 0 1rem; color:#374151; font-size:.95rem; }
     [data-testid="stExpander"] { border-color:#D1D5DB; border-radius:8px; background:#FFFFFF; }
     .status-badge {
       display:inline-flex; align-items:center; min-height:1.5rem; margin:.12rem .15rem .35rem 0;

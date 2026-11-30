@@ -6,10 +6,6 @@ from app.ui_helpers import (dashboard_intro, decision_badge, metric_card, sectio
 
 ws = start("Dashboard", "Open a count to see the records behind it. Use the page list to review or update individual records.",
            before_title=dashboard_intro)
-st.html("""<ol class="workflow-steps" aria-label="Assurance workflow">
-    <li>Register vendor</li><li>Assess criticality and risk</li><li>Review evidence</li>
-    <li>Record decision</li><li>Track remediation</li><li>Report and reassess</li>
-</ol>""")
 if ws.operations is None:
     st.stop()
 

@@ -115,6 +115,36 @@ def dashboard_intro():
     )
 
 
+WORKFLOW_STEPS = (
+    "Vendor Register", "Assessment", "Evidence Review", "Decisions",
+    "Remediation", "Reassessment", "Reports",
+)
+
+
+def workflow_header(current_page=None):
+    """Render the primary vendor-assurance workflow shared by application pages."""
+    current = str(current_page or "").casefold()
+    step_markup = []
+    for index, step in enumerate(WORKFLOW_STEPS):
+        active = step.casefold() == current
+        active_class = " workflow-step-current" if active else ""
+        current_attribute = ' aria-current="page"' if active else ""
+        step_markup.append(
+            f'<li class="workflow-step{active_class}"{current_attribute}>'
+            f'<span class="workflow-step-number">{index + 1}</span>'
+            f'<span>{escape(step)}</span></li>'
+        )
+        if index < len(WORKFLOW_STEPS) - 1:
+            step_markup.append('<li class="workflow-arrow" aria-hidden="true">→</li>')
+    st.markdown(
+        '<nav class="workflow-header" aria-label="Primary vendor assurance workflow">'
+        '<ol class="workflow-steps">' + "".join(step_markup) + '</ol></nav>'
+        '<p class="workflow-guidance">Follow these steps in order when completing a vendor assurance review. '
+        'Dashboard provides oversight, while Data Quality supports validation across the workflow.</p>',
+        unsafe_allow_html=True,
+    )
+
+
 def start(title, instructions, *, before_title=None):
     if "workspace" not in st.session_state:
         st.session_state.workspace = Workspace.load()
@@ -133,6 +163,7 @@ def start(title, instructions, *, before_title=None):
     if before_title:
         before_title()
     st.title(title)
+    workflow_header(title)
     with st.expander("How to use this page"):
         st.write(instructions)
     for message in ws.messages:
