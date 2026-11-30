@@ -83,9 +83,17 @@ def main():
       line-height:1.25; letter-spacing:.01em;
     }
     .stButton button, .stDownloadButton button { min-height:2.5rem; border-radius:7px; white-space:normal; }
-    .st-key-report-download-row [data-testid="stVerticalBlock"] { display:flex; flex-flow:row wrap; gap:.35rem; align-items:center; }
-    .st-key-report-download-row [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] { flex:1 1 8rem; min-width:8rem; }
-    .st-key-report-download-row .stDownloadButton button { width:100%; min-height:2.5rem; }
+    .st-key-report-download-row [data-testid="stHorizontalBlock"] {
+      display:flex; flex-flow:row nowrap; align-items:center; gap:.35rem; width:100%;
+    }
+    .st-key-report-download-row [data-testid="column"] {
+      flex:1 1 0; min-width:0; padding:0 !important;
+    }
+    .st-key-report-download-row .stDownloadButton { width:100%; }
+    .st-key-report-download-row .stDownloadButton button {
+      width:100%; min-height:2.5rem; padding:.35rem .42rem; font-size:.78rem;
+      line-height:1.15; white-space:nowrap;
+    }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
       color:#4B5563 !important; opacity:1 !important;
     }
@@ -94,6 +102,10 @@ def main():
       h1 { font-size:1.9rem; }
       .summary-card { min-height:4.4rem; }
       .stDownloadButton button { min-height:3rem; line-height:1.15; }
+      .st-key-report-download-row [data-testid="stHorizontalBlock"] {
+        overflow-x:auto; flex-flow:row nowrap; padding-bottom:.25rem;
+      }
+      .st-key-report-download-row [data-testid="column"] { flex:0 0 9rem; }
       .st-key-workflow-header [data-testid="stHorizontalBlock"] { min-width:58rem; }
     }
     @media (prefers-reduced-motion: reduce) {
