@@ -9,7 +9,7 @@ from src.config import DEFAULT_DATA_DIR
 PROJECT_TITLE = "Third-Party Cyber Risk Assessment and Vendor Assurance Toolkit"
 
 PAGES = (
-    ("Dashboard", "1_Dashboard"), ("Vendor Register", "2_Vendor_Register"),
+    ("Overview", "1_Dashboard"), ("Vendor Register", "2_Vendor_Register"),
     ("Assessment", "3_Assessment"), ("Evidence Review", "4_Evidence_Review"),
     ("Decisions", "5_Decisions"), ("Remediation", "6_Remediation"),
     ("Reassessment", "7_Reassessment"), ("Reports", "8_Reports"),
@@ -146,9 +146,10 @@ WORKFLOW_LINKS = {
 }
 
 
-def workflow_header(current_page=None):
+def workflow_header(current_page=None, *, compact=False):
     """Render the primary vendor-assurance workflow shared by application pages."""
-    with st.container(key="workflow-header"):
+    container_key = "workflow-header-dashboard" if compact else "workflow-header"
+    with st.container(key=container_key):
         st.markdown('<span class="workflow-accessible-label" aria-label="Primary vendor assurance workflow">Primary vendor assurance workflow</span>',
                     unsafe_allow_html=True)
         columns = st.columns(len(WORKFLOW_STEPS), gap="small")
@@ -163,12 +164,12 @@ def workflow_header(current_page=None):
                 )
     st.markdown(
         '<p class="workflow-guidance">Follow these steps in order when completing a vendor assurance review. '
-        'Dashboard provides oversight, while Data Quality supports validation across the workflow.</p>',
+        'Overview provides oversight, while Data Quality supports validation across the workflow.</p>',
         unsafe_allow_html=True,
     )
 
 
-def start(title, instructions, *, before_title=None):
+def start(title, instructions, *, before_title=None, show_title=True, compact_workflow=False):
     if "workspace" not in st.session_state:
         st.session_state.workspace = Workspace.load()
     ws = st.session_state.workspace
@@ -185,8 +186,9 @@ def start(title, instructions, *, before_title=None):
             st.rerun()
     if before_title:
         before_title()
-    st.title(title)
-    workflow_header(title)
+    if show_title:
+        st.title(title)
+    workflow_header(title, compact=compact_workflow)
     with st.expander("How to use this page"):
         st.markdown(f"**What this page does:** {instructions}")
         st.markdown("**What you should do:**")
@@ -378,3 +380,4 @@ def show_criticality(result):
             st.write(item)
     for error in result.errors:
         st.error(error)
+
