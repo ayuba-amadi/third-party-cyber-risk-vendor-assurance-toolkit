@@ -31,7 +31,12 @@ class StreamlitPages(unittest.TestCase):
         for title, name in PAGES:
             with self.subTest(page=title):
                 app = self.page(name)
-                self.assertEqual(app.title[0].value.casefold(), title.casefold())
+                if name == "1_Dashboard":
+                    # Overview intentionally has no duplicate in-page title; the
+                    # project identity and workflow header provide the context.
+                    self.assertFalse(app.title)
+                else:
+                    self.assertEqual(app.title[0].value.casefold(), title.casefold())
                 self.assertEqual(len(app.session_state.workspace.rows("vendor")), 10)
 
     def test_dashboard_metrics_reconcile_and_badges_have_text_labels(self):
@@ -56,7 +61,7 @@ class StreamlitPages(unittest.TestCase):
         link_labels = [link.label for link in app.page_link]
         self.assertEqual([label.split(" ", 1)[1].rstrip(" →") for label in link_labels], list(steps))
         self.assertIn('aria-label="Primary vendor assurance workflow"', markdown)
-        self.assertIn("Follow these steps in order when completing a vendor assurance review. Dashboard provides oversight, while Data Quality supports validation across the workflow.", markdown)
+        self.assertIn("Follow these steps in order when completing a vendor assurance review. Overview provides oversight, while Data Quality supports validation across the workflow.", markdown)
         self.assertNotIn("Register vendor</li><li>Assess criticality and risk", markdown)
         self.assertEqual(
             [link.proto.page for link in app.page_link],
@@ -162,3 +167,4 @@ class StreamlitPages(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(workspace.operations[4]["ASMT-003"]["outcome"], "Conditionally Approved")
         self.assertIn("ACT-001", workspace.operations[4]["ASMT-003"]["source_ids"])
+
