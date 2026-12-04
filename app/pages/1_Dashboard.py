@@ -4,8 +4,8 @@ import streamlit as st
 from app.ui_helpers import (dashboard_intro, decision_badge, metric_card, section_header, severity_badge,
                             show_rows, start, status_badge, vendor_label)
 
-ws = start("Dashboard", "Open a count to see the records behind it. Use the page list to review or update individual records.",
-           before_title=dashboard_intro)
+ws = start("Overview", "Open a count to see the records behind it. Use the page list to review or update individual records.",
+           before_title=dashboard_intro, show_title=False, compact_workflow=True)
 if ws.operations is None:
     st.stop()
 
@@ -112,3 +112,4 @@ recent = sorted((row for row in assessments.values() if row["supersedes_id"]
                  and row["assessment_date"] <= ws.report_date.isoformat()),
                 key=lambda row: row["assessment_date"], reverse=True)
 show_rows(named(recent[:10]))
+
