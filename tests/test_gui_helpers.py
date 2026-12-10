@@ -41,7 +41,7 @@ class GuiTests(unittest.TestCase):
         for filename in ("2_Vendor_Register", "3_Assessment", "4_Evidence_Review", "5_Decisions",
                          "6_Remediation", "7_Reassessment", "8_Reports", "9_Data_Quality"):
             self.page(filename)
-            self.assertIn("How to use this page", self.visible())
+            self.assertNotIn("How to use this page", self.visible())
 
     def test_assessment_and_evidence_fixtures(self):
         self.page("3_Assessment")

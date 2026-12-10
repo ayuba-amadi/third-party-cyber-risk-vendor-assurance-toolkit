@@ -61,7 +61,7 @@ class StreamlitPages(unittest.TestCase):
         link_labels = [link.label for link in app.page_link]
         self.assertEqual([label.split(" ", 1)[1].rstrip(" →") for label in link_labels], list(steps))
         self.assertIn('aria-label="Primary vendor assurance workflow"', markdown)
-        self.assertIn("Follow these steps in order when completing a vendor assurance review. Overview provides oversight, while Data Quality supports validation across the workflow.", markdown)
+        self.assertNotIn("Follow these steps in order when completing a vendor assurance review. Overview provides oversight, while Data Quality supports validation across the workflow.", markdown)
         self.assertNotIn("Register vendor</li><li>Assess criticality and risk", markdown)
         self.assertEqual(
             [link.proto.page for link in app.page_link],

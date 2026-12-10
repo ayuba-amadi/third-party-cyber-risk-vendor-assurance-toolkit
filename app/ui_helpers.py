@@ -146,7 +146,7 @@ WORKFLOW_LINKS = {
 }
 
 
-def workflow_header(current_page=None, *, compact=False):
+def workflow_header(current_page=None, *, compact=False, show_guidance=False):
     """Render the primary vendor-assurance workflow shared by application pages."""
     container_key = "workflow-header-dashboard" if compact else "workflow-header"
     with st.container(key=container_key):
@@ -162,14 +162,16 @@ def workflow_header(current_page=None, *, compact=False):
                     help=f"Open {step}",
                     width="content",
                 )
-    st.markdown(
-        '<p class="workflow-guidance">Follow these steps in order when completing a vendor assurance review. '
-        'Overview provides oversight, while Data Quality supports validation across the workflow.</p>',
-        unsafe_allow_html=True,
-    )
+    if show_guidance:
+        st.markdown(
+            '<p class="workflow-guidance">Follow these steps in order when completing a vendor assurance review. '
+            'Overview provides oversight, while Data Quality supports validation across the workflow.</p>',
+            unsafe_allow_html=True,
+        )
 
 
-def start(title, instructions, *, before_title=None, show_title=True, compact_workflow=False):
+def start(title, instructions, *, before_title=None, show_title=True,
+          compact_workflow=False, show_help=False, show_guidance=False):
     if "workspace" not in st.session_state:
         st.session_state.workspace = Workspace.load()
     ws = st.session_state.workspace
@@ -180,7 +182,6 @@ def start(title, instructions, *, before_title=None, show_title=True, compact_wo
         st.caption(f"Fictional data directory · {DEFAULT_DATA_DIR.name}")
         st.write(f"Selected vendor · {vendor_label(ws, ws.vendor_id)}")
         status_badge("Valid" if ws.validation.passed and not ws.decision_errors else "Invalid")
-        st.caption("Use the page list to move between tasks.")
         if st.button("Reset session", help="Clears your unsaved edits and reloads the fictional fixtures."):
             st.session_state.clear()
             st.rerun()
@@ -188,11 +189,12 @@ def start(title, instructions, *, before_title=None, show_title=True, compact_wo
         before_title()
     if show_title:
         st.title(title)
-    workflow_header(title, compact=compact_workflow)
-    with st.expander("How to use this page"):
-        st.markdown(f"**What this page does:** {instructions}")
-        st.markdown("**What you should do:**")
-        st.markdown("1. Choose the relevant record or filter.\n2. Review the result and supporting information.\n3. Save changes only when the record is complete.")
+    workflow_header(title, compact=compact_workflow, show_guidance=show_guidance)
+    if show_help:
+        with st.expander("How to use this page"):
+            st.markdown(f"**What this page does:** {instructions}")
+            st.markdown("**What you should do:**")
+            st.markdown("1. Choose the relevant record or filter.\n2. Review the result and supporting information.\n3. Save changes only when the record is complete.")
     for message in ws.messages:
         st.success(message)
     ws.messages.clear()
