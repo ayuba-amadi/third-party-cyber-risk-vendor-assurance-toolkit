@@ -5,6 +5,7 @@ import streamlit as st
 
 from app.state import Workspace
 from src.config import DEFAULT_DATA_DIR
+from src.criticality import FACTORS
 
 PROJECT_TITLE = "Third-Party Cyber Risk Assessment and Vendor Assurance Toolkit"
 
@@ -376,8 +377,61 @@ def download_csv(ws, name, rows, caption, key=None):
 def show_criticality(result):
     st.markdown("**Criticality classification**")
     severity_badge(result.final_band)
-    st.write(f"Final classification · **{result.final_band}** · {result.total_points} points")
-    with st.expander("Show calculation", expanded=False):
+    score = result.total_points if result.total_points is not None else "Not scored"
+    st.write(f"Final classification · **{result.final_band}** · {score} points")
+
+    st.markdown("**1. Factor scoring**")
+    factor_descriptions = {
+        "data_sensitivity": "Sensitivity and potential impact of the data handled",
+        "system_access": "Level of access the vendor has to systems or data",
+        "dependency_impact": "Operational impact if the service becomes unavailable",
+        "replaceability": "Difficulty and time required to replace the vendor",
+    }
+    factor_rows = []
+    for field_name, _, points_field in FACTORS:
+        value = getattr(result, field_name)
+        points = getattr(result, points_field)
+        factor_rows.append({
+            "Factor": field_name.replace("_", " ").title(),
+            "Selected value": value or "Missing or invalid",
+            "Points": points if points is not None else "—",
+            "What it measures": factor_descriptions[field_name],
+        })
+    show_rows(factor_rows, columns=("Factor", "Selected value", "Points", "What it measures"),
+              name="Criticality factor scoring")
+
+    st.markdown("**2. Base score and band**")
+    if result.total_points is not None:
+        point_values = [str(getattr(result, points_field)) for _, _, points_field in FACTORS]
+        st.markdown(f"**Formula:** {' + '.join(point_values)} = **{result.total_points} points**")
+        st.write(f"Base band: **{result.base_band}**")
+    else:
+        st.warning("A base band cannot be assigned until all four factors are valid.")
+    st.caption("Approved score bands: 2–3 Low · 4–6 Medium · 7–9 High · 10–13 Critical.")
+
+    st.markdown("**3. Linked services and overrides**")
+    st.write("Linked services: " + (", ".join(result.linked_services) or "None"))
+    st.write("Highest linked service tier: " + (result.highest_service_tier or "None"))
+    override_explanations = {
+        "Business-critical service floor":
+            "A business-critical service cannot receive a final rating below High.",
+        "Regulated plus privileged":
+            "Regulated data combined with privileged access sets the final rating to Critical.",
+        "Severe dependency plus very hard replacement":
+            "Dependency impact 4 combined with very hard replacement sets the final rating to Critical.",
+    }
+    if result.override_reasons:
+        show_rows([
+            {"Override": reason, "Effect": override_explanations.get(reason, "Approved override applied.")}
+            for reason in result.override_reasons
+        ], columns=("Override", "Effect"), name="Criticality overrides")
+    else:
+        st.write("Overrides: None")
+
+    st.markdown("**4. Final result**")
+    st.write(f"Final band: **{result.final_band}**")
+
+    with st.expander("Technical calculation trace", expanded=False):
         for item in result.calculation_trace[2:]:
             st.write(item)
     for error in result.errors:
